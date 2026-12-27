@@ -67,11 +67,10 @@ var import_model = require("./model");
 var import_walls = require("./walls");
 const DEG = Math.PI / 180;
 function sectionTurn(s) {
-  var _a, _b;
-  const a = (_a = s.rotation) != null ? _a : 0;
+  const a = s.rotation ?? 0;
   if (!a || s.points && s.points.length >= 3) return null;
   const r = a * DEG;
-  return { p: (_b = s.pivot) != null ? _b : [(s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2], c: Math.cos(r), s: Math.sin(r) };
+  return { p: s.pivot ?? [(s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2], c: Math.cos(r), s: Math.sin(r) };
 }
 function turnPoint(t, q, back = false) {
   if (!t) return q;
@@ -112,9 +111,8 @@ function sectionProfile(s) {
   return { vr, rh, y: (v) => v <= vr ? ea + v * ta : eb + (w - v) * tb };
 }
 function activeSections(b) {
-  var _a;
   const roof = b.settings.roof;
-  return roof.type === void 0 || roof.type === "custom" ? (_a = roof.sections) != null ? _a : [] : [];
+  return roof.type === void 0 || roof.type === "custom" ? roof.sections ?? [] : [];
 }
 const ROOF_THICK = 0.14;
 const ROOF_NEAR = 0.03;
@@ -125,28 +123,27 @@ function sectionAbove(s, level) {
   return sectionProfile(s).rh - ROOF_THICK > level + 0.01;
 }
 function roofUnderAt(b, x, z, level) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
   let best = null;
   let beside = null;
-  const o = Math.max(0, (_a = b.settings.roof.overhang) != null ? _a : 0);
+  const o = Math.max(0, b.settings.roof.overhang ?? 0);
   for (const s of activeSections(b)) {
     if (s.open) continue;
     if (level !== void 0 && !sectionAbove(s, level)) continue;
-    const own = s.points && s.points.length >= 3 ? null : (_b = s.overhang_sides) != null ? _b : null;
-    const set = (i) => typeof (own == null ? void 0 : own[i]) === "number" ? Math.max(0, own[i]) : null;
+    const own = s.points && s.points.length >= 3 ? null : s.overhang_sides ?? null;
+    const set = (i) => typeof own?.[i] === "number" ? Math.max(0, own[i]) : null;
     const [u, v] = sectionUV(s, x, z);
     const fr = sectionFrame({ ...s, rotation: 0 });
     const m = 1e-6;
-    const [u0, u1, v0, v1] = [fr.u0 - ((_c = set(2)) != null ? _c : 0), fr.u1 + ((_d = set(3)) != null ? _d : 0), -((_e = set(0)) != null ? _e : 0), fr.w + ((_f = set(1)) != null ? _f : 0)];
+    const [u0, u1, v0, v1] = [fr.u0 - (set(2) ?? 0), fr.u1 + (set(3) ?? 0), -(set(0) ?? 0), fr.w + (set(1) ?? 0)];
     const off = Math.max(u0 - u, u - u1, v0 - v, v - v1);
     const shaped = !!s.points && s.points.length >= 3;
     if (off > (shaped ? m : ROOF_NEAR)) continue;
     if (shaped && !(0, import_model.pointInPolygon)([x, z], s.points)) continue;
     const flat = s.shape === "flat" || s.shape === "parapet";
-    const so = Math.max(0, (_g = s.overhang) != null ? _g : o);
+    const so = Math.max(0, s.overhang ?? o);
     const [cu, cv] = [Math.min(u1, Math.max(u0, u)), Math.min(v1, Math.max(v0, v))];
-    const planes = flat ? null : sectionHeightAt(sectionGeometry(s, { a: (_h = set(0)) != null ? _h : so, b: (_i = set(1)) != null ? _i : so, u0: (_j = set(2)) != null ? _j : so, u1: (_k = set(3)) != null ? _k : so }), cu, cv);
-    const y = (planes != null ? planes : sectionProfile(s).y(cv)) - ROOF_THICK;
+    const planes = flat ? null : sectionHeightAt(sectionGeometry(s, { a: set(0) ?? so, b: set(1) ?? so, u0: set(2) ?? so, u1: set(3) ?? so }), cu, cv);
+    const y = (planes ?? sectionProfile(s).y(cv)) - ROOF_THICK;
     if (off > m) beside = beside === null ? y : Math.max(beside, y);
     else best = best === null ? y : Math.max(best, y);
   }
@@ -217,13 +214,12 @@ function polygonBox(points) {
   return { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
 }
 function floorOutline(rooms, free, exterior, interior) {
-  var _a, _b;
   const walls = (0, import_walls.generateWalls)(rooms, { exterior, interior }, free).walls.filter((w) => w.exterior && !w.free);
   if (!walls.length) return null;
   const key = (p) => `${Math.round(p[0] * 1e3)}:${Math.round(p[1] * 1e3)}`;
   const at = /* @__PURE__ */ new Map();
   const segs = walls.map((w) => ({ a: w.a, b: w.b }));
-  for (const w of segs) for (const p of [w.a, w.b]) at.set(key(p), [...(_a = at.get(key(p))) != null ? _a : [], w]);
+  for (const w of segs) for (const p of [w.a, w.b]) at.set(key(p), [...at.get(key(p)) ?? [], w]);
   const used = /* @__PURE__ */ new Set();
   let best = null;
   for (const start of segs) {
@@ -232,7 +228,7 @@ function floorOutline(rooms, free, exterior, interior) {
     const loop = [start.a, start.b];
     let cur = start.b;
     for (; ; ) {
-      const next = ((_b = at.get(key(cur))) != null ? _b : []).find((w) => !used.has(w));
+      const next = (at.get(key(cur)) ?? []).find((w) => !used.has(w));
       if (!next) break;
       used.add(next);
       cur = key(next.a) === key(cur) ? next.b : next.a;
@@ -266,7 +262,6 @@ function mansardParts(w, ea, eb, ta, tb) {
   return { vla, vlb, yla, ylb, vr, rh, y };
 }
 function sectionGeometry(s, ov) {
-  var _a, _b;
   const fr = sectionFrame(s);
   const pr = sectionProfile(s);
   const w = fr.w;
@@ -312,7 +307,7 @@ function sectionGeometry(s, ov) {
       gables: [mg, mg]
     };
   }
-  const [e0, e1] = (_a = sectionEnds(s)) != null ? _a : ["gable", "gable"];
+  const [e0, e1] = sectionEnds(s) ?? ["gable", "gable"];
   const run = endRuns(s, [e0, e1]);
   const r0 = e0 === "gable" ? [U0, pr.vr, pr.rh] : [fr.u0 + run.d0, pr.vr, pr.rh];
   const r1 = e1 === "gable" ? [U1, pr.vr, pr.rh] : [fr.u1 - run.d1, pr.vr, pr.rh];
@@ -340,7 +335,7 @@ function sectionGeometry(s, ov) {
   const cut = [[0, pr.y(0)], [run.vah, run.yh], [run.vbh, run.yh], [w, pr.y(w)]];
   const endWall = (e) => e === "gable" ? full : e === "halfhip" ? cut : null;
   const gables = [endWall(e0), endWall(e1)];
-  return { faces, rim, ridges, gable: (_b = gables[0]) != null ? _b : gables[1], gables };
+  return { faces, rim, ridges, gable: gables[0] ?? gables[1], gables };
 }
 function sectionEnds(s) {
   if (s.shape !== "gable" && s.shape !== "hip" && s.shape !== "halfhip") return null;
@@ -388,15 +383,14 @@ function sectionHeightAt(geom, u, v) {
   return best;
 }
 function turnSectionAbout(s, delta, p) {
-  var _a, _b;
   const r = delta * DEG;
   const t = { p, c: Math.cos(r), s: Math.sin(r) };
   if (s.points && s.points.length >= 3) return { ...s, points: s.points.map((q3) => turnPoint(t, q3)), ...polygonBox(s.points.map((q3) => turnPoint(t, q3))) };
-  const q = (_a = s.pivot) != null ? _a : [(s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2];
+  const q = s.pivot ?? [(s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2];
   const q2 = turnPoint(t, q);
   const dx = q2[0] - q[0];
   const dz = q2[1] - q[1];
-  let a = ((((_b = s.rotation) != null ? _b : 0) + delta) % 360 + 360) % 360;
+  let a = (((s.rotation ?? 0) + delta) % 360 + 360) % 360;
   if (a > 180) a -= 360;
   return { ...s, x0: s.x0 + dx, x1: s.x1 + dx, z0: s.z0 + dz, z1: s.z1 + dz, pivot: q2, rotation: Math.abs(a) < 1e-9 ? 0 : a };
 }
@@ -435,7 +429,7 @@ function proposeDormer(parent, side, id, along) {
   const fr = sectionFrame({ ...parent, rotation: 0 });
   const pr = sectionProfile(parent);
   const W = 2;
-  const u = Math.max(fr.u0 + 0.3, Math.min(fr.u1 - W - 0.3, (along != null ? along : (fr.u0 + fr.u1) / 2) - W / 2));
+  const u = Math.max(fr.u0 + 0.3, Math.min(fr.u1 - W - 0.3, (along ?? (fr.u0 + fr.u1) / 2) - W / 2));
   const eave = side === "a" ? parent.eave_a : parent.eave_b;
   const pitch = side === "a" ? parent.pitch_a : parent.pitch_b;
   const dEave = eave + 1.4;
@@ -472,10 +466,9 @@ function effectiveDormer(parent, d) {
   const pg = sectionGeometry(parent, { u0: 0, u1: 0, a: 0, b: 0 });
   const ppr = sectionProfile(parent);
   const h = (u) => {
-    var _a;
     const [x, z] = fr.at(u, fr.w / 2);
     const [pu, pv] = sectionUV(parent, x, z);
-    return (_a = sectionHeightAt(pg, pu, pv)) != null ? _a : ppr.y(pv);
+    return sectionHeightAt(pg, pu, pv) ?? ppr.y(pv);
   };
   const frontIsU0 = h(fr.u0) <= h(fr.u1);
   const front = frontIsU0 ? fr.u0 : fr.u1;
@@ -506,10 +499,9 @@ function dormerHoles(parent, d) {
   const pg = sectionGeometry(parent, { u0: 0, u1: 0, a: 0, b: 0 });
   const ppr = sectionProfile(parent);
   const hp = (u) => {
-    var _a;
     const [x, z] = fr.at(u, fr.w / 2);
     const [pu, pv] = sectionUV(parent, x, z);
-    return (_a = sectionHeightAt(pg, pu, pv)) != null ? _a : ppr.y(pv);
+    return sectionHeightAt(pg, pu, pv) ?? ppr.y(pv);
   };
   const frontIsU0 = hp(fr.u0) <= hp(fr.u1);
   const depth = fr.u1 - fr.u0;
@@ -564,14 +556,10 @@ function cutHole(face, h) {
   return [left, right, below, above].filter((p) => p.length >= 3 && Math.abs((0, import_model.polygonArea)(p.map((q) => [q[0], q[1]]))) > 1e-6);
 }
 function sectionOverhang(b, s, overhang) {
-  var _a;
   const fr = sectionFrame(s);
   const taller = b.floors.flatMap((f) => f.rooms.filter((r) => r.points.length >= 3 && f.elevation + f.height > s.base + 0.05));
   const ext = b.settings.wall_exterior;
-  const outer = taller.map((r) => {
-    var _a2;
-    return offsetPolygon(r.points, Math.max(ext, ...((_a2 = r.wall_thickness) != null ? _a2 : []).map((t) => t != null ? t : 0)) + 0.01);
-  });
+  const outer = taller.map((r) => offsetPolygon(r.points, Math.max(ext, ...(r.wall_thickness ?? []).map((t) => t ?? 0)) + 0.01));
   const d = 0.35;
   const hits = (at, depth) => {
     if (taller.some((r) => (0, import_model.pointInPolygon)(at(d), r.points))) return true;
@@ -587,9 +575,9 @@ function sectionOverhang(b, s, overhang) {
     if (side === "u0") return across.some((v) => hits((k) => fr.at(fr.u0 - k, v), fr.u1 - fr.u0));
     return across.some((v) => hits((k) => fr.at(fr.u1 + k, v), fr.u1 - fr.u0));
   };
-  const own = (_a = s.overhang_sides) != null ? _a : null;
+  const own = s.overhang_sides ?? null;
   const pick = (i, side) => {
-    const set = own == null ? void 0 : own[i];
+    const set = own?.[i];
     return typeof set === "number" ? Math.max(0, set) : blocked(side) ? 0 : overhang;
   };
   return { a: pick(0, "a"), b: pick(1, "b"), u0: pick(2, "u0"), u1: pick(3, "u1") };
@@ -601,16 +589,14 @@ function wallTopUnder(b, x0, z0, x1, z1) {
   return tops.length ? Math.max(...tops) : null;
 }
 function sectionFloor(b, sec) {
-  var _a;
   const floors = b.floors.filter((f) => f.rooms.length > 0).sort((p, q) => p.elevation - q.elevation);
-  return (_a = [...floors].reverse().find((f) => f.elevation < sec.base - 0.05)) != null ? _a : floors[0];
+  return [...floors].reverse().find((f) => f.elevation < sec.base - 0.05) ?? floors[0];
 }
 function ridgeHeight(s) {
   return sectionProfile(s).rh;
 }
 function roofSectionsFromRooms(b, makeId = (i) => `roof_${i + 1}`) {
-  var _a, _b;
-  const pitch = (_b = (_a = b.settings.roof) == null ? void 0 : _a.pitch) != null ? _b : 35;
+  const pitch = b.settings.roof?.pitch ?? 35;
   const ext = b.settings.wall_exterior;
   const floors = b.floors.filter((f) => f.rooms.some((r) => r.points.length >= 3)).sort((p, q) => q.elevation - p.elevation);
   const out = [];
@@ -669,12 +655,8 @@ function roofSectionsFromRooms(b, makeId = (i) => `roof_${i + 1}`) {
   return out;
 }
 function roofRider(b, floor, sectionIds) {
-  var _a, _b, _c;
-  const all = (_a = b.settings.roof.sections) != null ? _a : [];
-  const mine = all.filter((s) => sectionIds.includes(s.id)).map((s) => {
-    var _a2;
-    return (_a2 = dormerParent(all, s)) != null ? _a2 : s;
-  });
+  const all = b.settings.roof.sections ?? [];
+  const mine = all.filter((s) => sectionIds.includes(s.id)).map((s) => dormerParent(all, s) ?? s);
   if (!mine.length) return floor.id;
   const top = Math.max(...mine.map((s) => ridgeHeight(s)));
   const under = (f) => f.rooms.some(
@@ -684,7 +666,7 @@ function roofRider(b, floor, sectionIds) {
     })
   );
   const riders = b.floors.filter((f) => f.elevation >= floor.elevation && f.elevation < top - 0.3 && under(f)).sort((p, q) => q.elevation - p.elevation);
-  return (_c = (_b = riders[0]) == null ? void 0 : _b.id) != null ? _c : floor.id;
+  return riders[0]?.id ?? floor.id;
 }
 function clipHalf(poly, [a, b, c]) {
   const f = (p) => a * p[0] + b * p[1] + c;
@@ -757,7 +739,7 @@ function cutUnder(face, covers) {
     for (const piece of pieces) {
       const hs = underHalves(piece, cover);
       let gone = hs ? piece : [];
-      for (const h of hs != null ? hs : []) gone = clipHalf(gone, h);
+      for (const h of hs ?? []) gone = clipHalf(gone, h);
       if (gone.length < 3 || areaOf(gone) < 1e-6) {
         next.push(piece);
         continue;
@@ -852,10 +834,9 @@ function sectionsCut(sections, p, q) {
   return (dormerParent(sections, p) !== q || crossAsWing(sections, p)) && (dormerParent(sections, q) !== p || crossAsWing(sections, q));
 }
 function turnedDormer(sections, d) {
-  var _a, _b;
   const parent = dormerParent(sections, d);
   if (!parent) return false;
-  const a = (((_a = d.rotation) != null ? _a : 0) - ((_b = parent.rotation) != null ? _b : 0)) % 90 + 90;
+  const a = ((d.rotation ?? 0) - (parent.rotation ?? 0)) % 90 + 90;
   return Math.min(a % 90, 90 - a % 90) > 0.5;
 }
 function crossAsWing(sections, d) {

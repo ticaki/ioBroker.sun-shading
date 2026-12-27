@@ -206,9 +206,8 @@ function slopeFrames(s, ov) {
   return out;
 }
 function buildRoof(b, opt, scene) {
-  var _a, _b, _c, _d, _e, _f;
   const roof = b.settings.roof;
-  const sections = (_a = roof.sections) != null ? _a : [];
+  const sections = roof.sections ?? [];
   const floors = b.floors.filter((f) => f.rooms.length > 0).sort((p, q) => p.elevation - q.elevation);
   if (!floors.length) {
     return;
@@ -216,11 +215,10 @@ function buildRoof(b, opt, scene) {
   const usable = sections.filter((s) => Math.abs(s.x1 - s.x0) >= 0.1 && Math.abs(s.z1 - s.z0) >= 0.1);
   const plans = new Map(
     usable.map((sec) => {
-      var _a2;
       const parent = (0, import_roof_sections.dormerParent)(sections, sec);
       const junction = parent ? null : (0, import_roof_sections.wingJunction)(sections, sec);
       const drawn = parent ? (0, import_roof_sections.turnedDormer)(sections, sec) ? sec : (0, import_roof_sections.effectiveDormer)(parent, sec) : junction ? (0, import_roof_sections.wingSection)(sec, junction) : sec;
-      const own = (0, import_roof_sections.sectionOverhang)(b, parent ? drawn : sec, (_a2 = drawn.overhang) != null ? _a2 : roof.overhang);
+      const own = (0, import_roof_sections.sectionOverhang)(b, parent ? drawn : sec, drawn.overhang ?? roof.overhang);
       const ov = junction ? { ...own, [junction.end === 0 ? "u0" : "u1"]: 0 } : own;
       const sloped = !drawn.open && drawn.shape !== "flat" && drawn.shape !== "parapet";
       const covers = sloped ? (0, import_roof_sections.sectionCovers)(drawn, (0, import_roof_sections.sectionGeometry)(drawn, ov).faces) : [];
@@ -229,12 +227,12 @@ function buildRoof(b, opt, scene) {
   );
   const frames = /* @__PURE__ */ new Map();
   for (const sec of usable) {
-    for (const [key, f] of slopeFrames(sec, (0, import_roof_sections.sectionOverhang)(b, sec, (_b = sec.overhang) != null ? _b : roof.overhang))) {
+    for (const [key, f] of slopeFrames(sec, (0, import_roof_sections.sectionOverhang)(b, sec, sec.overhang ?? roof.overhang))) {
       frames.set(key, f);
     }
   }
   const quads = /* @__PURE__ */ new Map();
-  for (const w of (_c = roof.windows) != null ? _c : []) {
+  for (const w of roof.windows ?? []) {
     const f = frames.get(w.face);
     if (!f) {
       scene.warnings.push(`roof window ${w.id}: its roof face ${w.face} is not a slope this adapter knows`);
@@ -250,7 +248,7 @@ function buildRoof(b, opt, scene) {
     const pts = [at(w.u, w.v), at(w.u + ww, w.v), at(w.u + ww, w.v + wh), at(w.u, w.v + wh)];
     const key = `roof/${w.id}`;
     const section = w.face.slice(0, w.face.lastIndexOf(":"));
-    quads.set(section, [...(_d = quads.get(section)) != null ? _d : [], { key, pts }]);
+    quads.set(section, [...quads.get(section) ?? [], { key, pts }]);
     const cover = w.cover && w.cover !== "none" ? w.cover : void 0;
     scene.windows.push({ key, id: w.id, name: w.name || w.id, roof: true, exterior: true, cover, outline: pts });
   }
@@ -260,7 +258,7 @@ function buildRoof(b, opt, scene) {
     }
     const plan = plans.get(sec);
     const drawn = plan.drawn;
-    const floor = (_e = (0, import_roof_sections.sectionFloor)(b, sec)) != null ? _e : floors[0];
+    const floor = (0, import_roof_sections.sectionFloor)(b, sec) ?? floors[0];
     const attic = floor.elevation + floor.height > sec.base + 0.05 && !sec.dormer && !plan.parent;
     const fr = (0, import_roof_sections.sectionFrame)(drawn);
     const pr = (0, import_roof_sections.sectionProfile)(drawn);
@@ -338,7 +336,7 @@ function buildRoof(b, opt, scene) {
       if (!p) {
         continue;
       }
-      for (const q of (_f = quads.get(sec.id)) != null ? _f : []) {
+      for (const q of quads.get(sec.id) ?? []) {
         if (q.pts.every((c) => Math.abs(dot(sub(c, p.o), p.n)) < 0.02)) {
           p.holes.push({ key: q.key, pts: q.pts.map((c) => [dot(sub(c, p.o), p.eu), dot(sub(c, p.o), p.ev)]) });
         }
@@ -349,10 +347,9 @@ function buildRoof(b, opt, scene) {
       const parent = plan.parent;
       const pg = (0, import_roof_sections.sectionGeometry)(parent, { u0: 0, u1: 0, a: 0, b: 0 });
       const h = (u) => {
-        var _a2;
         const [x, z] = fr.at(u, fr.w / 2);
         const [pu, pv] = (0, import_roof_sections.sectionUV)(parent, x, z);
-        return (_a2 = (0, import_roof_sections.sectionHeightAt)(pg, pu, pv)) != null ? _a2 : (0, import_roof_sections.sectionProfile)(parent).y(pv);
+        return (0, import_roof_sections.sectionHeightAt)(pg, pu, pv) ?? (0, import_roof_sections.sectionProfile)(parent).y(pv);
       };
       frontEnd = h(fr.u0) <= h(fr.u1) ? 0 : 1;
     }
@@ -384,15 +381,14 @@ function buildRoof(b, opt, scene) {
   }
 }
 function buildFloor(b, floor, opt, scene) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i;
   const rooms = floor.rooms.filter((r) => r.points.length >= 3);
-  const free = (_a = floor.walls) != null ? _a : [];
+  const free = floor.walls ?? [];
   const { walls } = (0, import_walls.generateWalls)(
     rooms,
     { exterior: b.settings.wall_exterior, interior: b.settings.wall_interior },
     free
   );
-  const sections = (_b = b.settings.roof.sections) != null ? _b : [];
+  const sections = b.settings.roof.sections ?? [];
   const ceiling = floor.elevation + floor.height;
   const sloped = sections.some((s) => (0, import_roof_sections.sectionCutsBelow)(s, ceiling) && (0, import_roof_sections.sectionAbove)(s, floor.elevation));
   const roofAt = (x, z) => (0, import_roof_sections.roofUnderAt)(b, x, z, floor.elevation);
@@ -400,7 +396,6 @@ function buildFloor(b, floor, opt, scene) {
   const slab = below.length ? Math.min(...below) : SLAB;
   const shapes = /* @__PURE__ */ new Map();
   walls.forEach((wall, index) => {
-    var _a2, _b2;
     if (wall.footprint.length < 3) {
       return;
     }
@@ -410,7 +405,7 @@ function buildFloor(b, floor, opt, scene) {
     }
     const ax = [(wall.b[0] - wall.a[0]) / len, (wall.b[1] - wall.a[1]) / len];
     const nl = [-ax[1], ax[0]];
-    const H = wall.slope ? Math.max(wall.slope.h0, wall.slope.h1) : Math.min(floor.height, (_a2 = wall.height) != null ? _a2 : floor.height);
+    const H = wall.slope ? Math.max(wall.slope.h0, wall.slope.h1) : Math.min(floor.height, wall.height ?? floor.height);
     if (H <= 0.01) {
       return;
     }
@@ -446,7 +441,7 @@ function buildFloor(b, floor, opt, scene) {
       // an outer wall stands on the wall of the floor below: no gap in the front of the house
       ...prism(
         "wall",
-        (_b2 = wall.free) != null ? _b2 : `${floor.id}/${index}`,
+        wall.free ?? `${floor.id}/${index}`,
         wall.footprint,
         wall.exterior && !wall.free ? floor.elevation - slab : floor.elevation,
         y1,
@@ -500,7 +495,7 @@ function buildFloor(b, floor, opt, scene) {
       name: o.name || o.id,
       floor: floor.id,
       room: o.room_id,
-      roomName: room == null ? void 0 : room.name,
+      roomName: room?.name,
       roof: false,
       exterior: wall.exterior,
       cover: o.cover && o.cover !== "none" ? o.cover : void 0,
@@ -511,7 +506,7 @@ function buildFloor(b, floor, opt, scene) {
     scene.prisms.push(
       prism("floor", `${floor.id}/${room.id}`, room.points, floor.elevation - slab, floor.elevation, floor.id)
     );
-    const y = floor.elevation + Math.min(floor.height, (_c = room.ceiling_height) != null ? _c : floor.height);
+    const y = floor.elevation + Math.min(floor.height, room.ceiling_height ?? floor.height);
     const [cx, cz] = inner(room.points);
     const roofed = roofAt(cx, cz) !== null;
     if (roofed && !opt.atticCeiling) {
@@ -523,11 +518,11 @@ function buildFloor(b, floor, opt, scene) {
       under: roofed ? roofAt : void 0
     });
   }
-  for (const a of (_d = floor.outdoor) != null ? _d : []) {
+  for (const a of floor.outdoor ?? []) {
     if (a.points.length < 3) {
       continue;
     }
-    const base = floor.elevation + ((_e = a.offset) != null ? _e : 0);
+    const base = floor.elevation + (a.offset ?? 0);
     if (a.type === "balcony") {
       scene.prisms.push(prism("balcony", a.id, a.points, base - 0.18, base + 0.02, floor.id));
       if (opt.solidRailing) {
@@ -558,11 +553,11 @@ function buildFloor(b, floor, opt, scene) {
         }
       }
     } else if (a.type === "hedge") {
-      scene.prisms.push(prism("hedge", a.id, a.points, base, base + ((_f = a.height) != null ? _f : 1.2), floor.id));
+      scene.prisms.push(prism("hedge", a.id, a.points, base, base + (a.height ?? 1.2), floor.id));
     }
   }
-  for (const f of (_g = floor.furniture) != null ? _g : []) {
-    const mirror = MIRROR.test(f.type) || MIRROR.test((_h = f.name) != null ? _h : "");
+  for (const f of floor.furniture ?? []) {
+    const mirror = MIRROR.test(f.type) || MIRROR.test(f.name ?? "");
     if (!(f.w > 0.05 && f.h > 0.05 && (f.d > 0.05 || mirror && f.d >= 0))) {
       continue;
     }
@@ -575,7 +570,7 @@ function buildFloor(b, floor, opt, scene) {
       [f.w / 2, f.d / 2],
       [-f.w / 2, f.d / 2]
     ];
-    const y0 = floor.elevation + ((_i = f.mount_y) != null ? _i : 0);
+    const y0 = floor.elevation + (f.mount_y ?? 0);
     scene.furniture.push({
       id: f.id,
       type: f.type,

@@ -67,13 +67,13 @@ Renaming or changing the meaning of these breaks installations and the manuals.
 
 ```bash
 npm run check            # tsc --noEmit
-npm run lint             # eslint
+npm run lint             # oxlint (also src-admin, type-aware) and oxfmt --check; `npm run format` fixes the format
 npm run test:ts          # unit tests of src/lib (mocha)
 npm run test:package
 npm run build            # → build/ (committed)
 npm run test:integration # needs the build; real js-controller, moves a blind end to end
 npm run build:admin      # → admin/custom/ (committed)
-npm run lint:admin
+npm run lint:admin       # tsc --noEmit of the admin page
 (cd src-admin && npm test)
 ```
 
@@ -93,7 +93,9 @@ behind), then upload and start again.
   object were empty in the test environment.
 - A prettier or JSON rewrite of `io-package.json` with another indentation turns a small change into a diff of the
   whole file: keep the two spaces.
-- `eslint --fix` adds empty `@param` lines to JSDoc; fill them in or do not use a JSDoc block for a small helper.
+- TypeScript 7 has no compiler API: tools that `require('typescript')` (ts-node, typescript-eslint) do not work,
+  the tests run with `tsx`. Oxlint is always started in the root directory; for `src-admin` it needs the
+  `node_modules` of `src-admin`, otherwise the type-aware rules report errors that are none (the CI installs both).
 - Light that hits the reveal of a roof window lands on the reveal, between the two faces of the roof, not on the
   underside of the roof next to the window (`panelStops`).
 - A real floor plan is private data: never put a user's `data.json` into the repository, a test fixture or an

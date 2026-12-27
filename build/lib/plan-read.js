@@ -63,7 +63,6 @@ function perEdge(v, what) {
   return Array.isArray(v) ? v.map((x) => optNum(x, what, 0)) : void 0;
 }
 function room(v) {
-  var _a;
   const r = record(v, "room");
   const id = str(r.id, "id of a room");
   const what = `room ${id}`;
@@ -76,7 +75,7 @@ function room(v) {
   const splits = Array.isArray(r.wall_splits) ? r.wall_splits.map((s) => Array.isArray(s) ? s.map((x) => num(x, what, 0)) : null) : void 0;
   return {
     id,
-    name: (_a = optStr(r.name)) != null ? _a : id,
+    name: optStr(r.name) ?? id,
     area_id: optStr(r.area_id),
     points: points(r.points, what),
     wall_heights: heights,
@@ -87,7 +86,6 @@ function room(v) {
   };
 }
 function opening(v) {
-  var _a, _b, _c;
   const o = record(v, "opening");
   const id = str(o.id, "id of an opening");
   const what = `opening ${id}`;
@@ -95,13 +93,13 @@ function opening(v) {
   return {
     id,
     room_id: str(o.room_id, `room of ${what}`),
-    edge: num((_a = o.edge) != null ? _a : 0, `edge of ${what}`, 0, MAX_ITEMS),
+    edge: num(o.edge ?? 0, `edge of ${what}`, 0, MAX_ITEMS),
     offset: num(o.offset, `offset of ${what}`),
     wall: optStr(o.wall),
     width: num(o.width, `width of ${what}`, 0),
     type,
-    sill: (_b = optNum(o.sill, `sill of ${what}`)) != null ? _b : 0,
-    height: (_c = optNum(o.height, `height of ${what}`, 0)) != null ? _c : type === "window" ? 1.2 : 2,
+    sill: optNum(o.sill, `sill of ${what}`) ?? 0,
+    height: optNum(o.height, `height of ${what}`, 0) ?? (type === "window" ? 1.2 : 2),
     style: optStr(o.style),
     cover: optStr(o.cover),
     name: optStr(o.name)
@@ -121,17 +119,16 @@ function freeWall(v) {
   };
 }
 function furniture(v) {
-  var _a, _b;
   try {
     const f = record(v, "furniture");
     const id = str(f.id, "id");
     return {
       id,
-      type: (_a = optStr(f.type)) != null ? _a : "",
+      type: optStr(f.type) ?? "",
       name: optStr(f.name),
       x: num(f.x, id),
       z: num(f.z, id),
-      rotation: (_b = optNum(f.rotation, id, -36e3, 36e3)) != null ? _b : 0,
+      rotation: optNum(f.rotation, id, -36e3, 36e3) ?? 0,
       w: num(f.w, id, 0),
       d: num(f.d, id, 0),
       h: num(f.h, id, 0),
@@ -142,12 +139,11 @@ function furniture(v) {
   }
 }
 function outdoor(v) {
-  var _a;
   const a = record(v, "outdoor area");
   const id = str(a.id, "id of an outdoor area");
   return {
     id,
-    type: (_a = optStr(a.type)) != null ? _a : "",
+    type: optStr(a.type) ?? "",
     name: optStr(a.name),
     points: points(a.points, `outdoor area ${id}`),
     height: optNum(a.height, `outdoor area ${id}`, 0),
@@ -156,14 +152,13 @@ function outdoor(v) {
   };
 }
 function floor(v) {
-  var _a, _b, _c;
   const f = record(v, "floor");
   const id = str(f.id, "id of a floor");
   return {
     id,
-    name: (_a = optStr(f.name)) != null ? _a : id,
-    elevation: (_b = optNum(f.elevation, `elevation of floor ${id}`)) != null ? _b : 0,
-    height: (_c = optNum(f.height, `height of floor ${id}`, 0.5, 50)) != null ? _c : 2.5,
+    name: optStr(f.name) ?? id,
+    elevation: optNum(f.elevation, `elevation of floor ${id}`) ?? 0,
+    height: optNum(f.height, `height of floor ${id}`, 0.5, 50) ?? 2.5,
     rooms: list(f.rooms, `rooms of floor ${id}`).map(room),
     openings: list(f.openings, `openings of floor ${id}`).map(opening),
     furniture: list(f.furniture, `furniture of floor ${id}`).map(furniture).filter((x) => x !== null),
@@ -174,15 +169,11 @@ function floor(v) {
 const SHAPES = ["gable", "hip", "halfhip", "pyramid", "mansard", "pent", "flat", "parapet"];
 const ENDS = ["gable", "hip", "halfhip"];
 function section(v) {
-  var _a, _b, _c, _d;
   const s = record(v, "roof section");
   const id = str(s.id, "id of a roof section");
   const what = `roof section ${id}`;
-  const shape = (_a = SHAPES.find((x) => x === s.shape)) != null ? _a : fail(`${what} has an unknown shape`);
-  const end = (e) => {
-    var _a2;
-    return (_a2 = ENDS.find((x) => x === e)) != null ? _a2 : null;
-  };
+  const shape = SHAPES.find((x) => x === s.shape) ?? fail(`${what} has an unknown shape`);
+  const end = (e) => ENDS.find((x) => x === e) ?? null;
   const pts = Array.isArray(s.points) && s.points.length >= 3 ? points(s.points, what) : null;
   return {
     id,
@@ -193,10 +184,10 @@ function section(v) {
     shape,
     axis: s.axis === "z" ? "z" : "x",
     eave_a: num(s.eave_a, what),
-    eave_b: num((_b = s.eave_b) != null ? _b : s.eave_a, what),
+    eave_b: num(s.eave_b ?? s.eave_a, what),
     pitch_a: num(s.pitch_a, what, 0, 90),
-    pitch_b: num((_c = s.pitch_b) != null ? _c : s.pitch_a, what, 0, 90),
-    base: num((_d = s.base) != null ? _d : s.eave_a, what),
+    pitch_b: num(s.pitch_b ?? s.pitch_a, what, 0, 90),
+    base: num(s.base ?? s.eave_a, what),
     overhang: optNum(s.overhang, what, 0),
     overhang_sides: Array.isArray(s.overhang_sides) ? s.overhang_sides.map((x) => optNum(x, what, 0)) : null,
     flip: s.flip === true,
@@ -225,15 +216,11 @@ function roofWindow(v) {
 }
 function planChoices(data) {
   const plans = isRecord(data) && isRecord(data.plans) ? data.plans : {};
-  return Object.keys(plans).filter((id) => isRecord(plans[id]) && isRecord(plans[id].building)).map((id) => {
-    var _a;
-    return { id, name: (_a = optStr(plans[id].name)) != null ? _a : id };
-  });
+  return Object.keys(plans).filter((id) => isRecord(plans[id]) && isRecord(plans[id].building)).map((id) => ({ id, name: optStr(plans[id].name) ?? id }));
 }
 function readBuilding(data, plan) {
-  var _a, _b, _c, _d, _e, _f;
   const choices = planChoices(data);
-  const id = plan && choices.some((c) => c.id === plan) ? plan : (_a = choices[0]) == null ? void 0 : _a.id;
+  const id = plan && choices.some((c) => c.id === plan) ? plan : choices[0]?.id;
   if (!id) {
     return fail(plan ? `plan ${plan} is not in the file` : "the file has no plan");
   }
@@ -244,13 +231,13 @@ function readBuilding(data, plan) {
   return {
     floors: list(b.floors, "floors").map(floor),
     settings: {
-      wall_exterior: (_b = optNum(settings.wall_exterior, "thickness of the outer walls", 0.01, 5)) != null ? _b : 0.24,
-      wall_interior: (_c = optNum(settings.wall_interior, "thickness of the inner walls", 0.01, 5)) != null ? _c : 0.12,
-      north: (_d = optNum(settings.north, "north", -36e3, 36e3)) != null ? _d : 0,
+      wall_exterior: optNum(settings.wall_exterior, "thickness of the outer walls", 0.01, 5) ?? 0.24,
+      wall_interior: optNum(settings.wall_interior, "thickness of the inner walls", 0.01, 5) ?? 0.12,
+      north: optNum(settings.north, "north", -36e3, 36e3) ?? 0,
       roof: {
         type,
-        pitch: (_e = optNum(roof.pitch, "pitch of the roof", 0, 90)) != null ? _e : 35,
-        overhang: (_f = optNum(roof.overhang, "overhang of the roof", 0, 20)) != null ? _f : 0,
+        pitch: optNum(roof.pitch, "pitch of the roof", 0, 90) ?? 35,
+        overhang: optNum(roof.overhang, "overhang of the roof", 0, 20) ?? 0,
         ridge: roof.ridge === "short" ? "short" : null,
         sections: list(roof.sections, "roof sections").map(section),
         windows: list(roof.windows, "roof windows").map(roofWindow)
@@ -259,7 +246,6 @@ function readBuilding(data, plan) {
   };
 }
 function readCovers(data) {
-  var _a, _b;
   const out = [];
   for (const m of isRecord(data) && Array.isArray(data.mappings) ? data.mappings : []) {
     if (!isRecord(m) || typeof m.entity_id !== "string" || !m.entity_id.startsWith("cover.")) {
@@ -273,9 +259,9 @@ function readCovers(data) {
     const attributes = isRecord(m.attributes) ? m.attributes : {};
     out.push({
       entity: m.entity_id,
-      name: (_a = optStr(m.name)) != null ? _a : m.entity_id,
+      name: optStr(m.name) ?? m.entity_id,
       set: first(actions.set_cover_position),
-      actual: (_b = first(attributes.current_position)) != null ? _b : typeof m.state === "string" ? m.state : void 0
+      actual: first(attributes.current_position) ?? (typeof m.state === "string" ? m.state : void 0)
     });
   }
   return out;

@@ -160,6 +160,7 @@ Mastershort, Denis Haev, psychoschurik), so that the house is the one home3d dra
 -->
 ### **WORK IN PROGRESS**
 - (ticaki) The description names the plan of your own, the German manual is linked for ioBroker, and the state info.connection says what it means
+- (ticaki) Development: Oxlint and Oxfmt (`@iobroker/ox-config`) replace ESLint and Prettier, TypeScript 7
 
 ### 0.1.0 (2026-12-27)
 - (ticaki) initial release

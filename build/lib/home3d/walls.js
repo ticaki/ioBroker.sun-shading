@@ -51,8 +51,7 @@ const unit = (p) => {
 const leftNormal = (d) => [-d[1], d[0]];
 const rightNormal = (d) => [d[1], -d[0]];
 function generateWalls(rooms, options, free = []) {
-  var _a, _b, _c, _d, _e;
-  const eps = (_a = options.eps) != null ? _a : 5e-3;
+  const eps = options.eps ?? 5e-3;
   const warnings = [];
   const freeWalls = free.filter((w) => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) > 0.05);
   const verts = [];
@@ -81,7 +80,7 @@ function generateWalls(rooms, options, free = []) {
   for (const room of rooms) {
     const pts = room.points;
     if (pts.length < 3) continue;
-    ((_b = room.wall_splits) != null ? _b : []).forEach((list, i) => {
+    (room.wall_splits ?? []).forEach((list, i) => {
       if (!list || i >= pts.length) return;
       const a = pts[i];
       const d = sub(pts[(i + 1) % pts.length], a);
@@ -125,36 +124,28 @@ function generateWalls(rooms, options, free = []) {
   const partsOf = /* @__PURE__ */ new Map();
   for (const s of segments) {
     const key = `${s.room}:${s.edge}`;
-    partsOf.set(key, [...(_c = partsOf.get(key)) != null ? _c : [], s.t0].sort((a, b) => a - b));
+    partsOf.set(key, [...partsOf.get(key) ?? [], s.t0].sort((a, b) => a - b));
   }
   const heightSet = (s) => {
-    var _a2, _b2, _c2, _d2;
-    const h = (_b2 = (_a2 = rooms.find((r) => r.id === s.room)) == null ? void 0 : _a2.wall_heights) == null ? void 0 : _b2[s.edge];
+    const h = rooms.find((r) => r.id === s.room)?.wall_heights?.[s.edge];
     if (!Array.isArray(h)) return h;
-    const parts = (_c2 = partsOf.get(`${s.room}:${s.edge}`)) != null ? _c2 : [];
-    return (_d2 = h[parts.indexOf(s.t0)]) != null ? _d2 : null;
+    const parts = partsOf.get(`${s.room}:${s.edge}`) ?? [];
+    return h[parts.indexOf(s.t0)] ?? null;
   };
   const heightOf = (list) => {
     const hs = list.map(heightSet).filter((h) => typeof h === "number" && h > 0);
     if (hs.length) return Math.min(...hs);
-    const cs = list.map((s) => {
-      var _a2;
-      return (_a2 = rooms.find((r) => r.id === s.room)) == null ? void 0 : _a2.ceiling_height;
-    });
+    const cs = list.map((s) => rooms.find((r) => r.id === s.room)?.ceiling_height);
     return cs.every((c) => typeof c === "number" && c > 0) ? Math.max(...cs) : void 0;
   };
   const thickOf = (list) => {
-    const ts = list.map((s) => {
-      var _a2, _b2;
-      return (_b2 = (_a2 = rooms.find((r) => r.id === s.room)) == null ? void 0 : _a2.wall_thickness) == null ? void 0 : _b2[s.edge];
-    }).filter((t) => typeof t === "number" && t > 0);
+    const ts = list.map((s) => rooms.find((r) => r.id === s.room)?.wall_thickness?.[s.edge]).filter((t) => typeof t === "number" && t > 0);
     return ts.length ? Math.max(...ts) : void 0;
   };
   const slopeOf = (list) => {
-    var _a2;
     for (const s of list) {
       const room = rooms.find((r) => r.id === s.room);
-      const sl = (_a2 = room == null ? void 0 : room.wall_slopes) == null ? void 0 : _a2[s.edge];
+      const sl = room?.wall_slopes?.[s.edge];
       if (!room || !sl) continue;
       const p = room.points[s.edge];
       const q = room.points[(s.edge + 1) % room.points.length];
@@ -180,7 +171,7 @@ function generateWalls(rooms, options, free = []) {
       continue;
     }
     if (partner) {
-      const t = (_d = thickOf([first, partner])) != null ? _d : options.interior;
+      const t = thickOf([first, partner]) ?? options.interior;
       drafts.push({
         a: first.u,
         b: first.v,
@@ -197,7 +188,7 @@ function generateWalls(rooms, options, free = []) {
         a: first.u,
         b: first.v,
         left: 0,
-        right: (_e = thickOf([first])) != null ? _e : options.exterior,
+        right: thickOf([first]) ?? options.exterior,
         exterior: true,
         roomLeft: first.room,
         roomRight: null,
@@ -229,12 +220,11 @@ function generateWalls(rooms, options, free = []) {
     }
   }
   freeWalls.forEach((w, i) => {
-    var _a2, _b2, _c2;
     const [ia, ib] = freeIds[i];
     if (ia === ib) return;
     const mid = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2];
-    const room = (_b2 = (_a2 = rooms.find((r) => r.points.length >= 3 && (0, import_model.pointInPolygon)(mid, r.points))) == null ? void 0 : _a2.id) != null ? _b2 : null;
-    const half = ((_c2 = w.thickness) != null ? _c2 : options.interior) / 2;
+    const room = rooms.find((r) => r.points.length >= 3 && (0, import_model.pointInPolygon)(mid, r.points))?.id ?? null;
+    const half = (w.thickness ?? options.interior) / 2;
     const height = typeof w.height === "number" && w.height > 0 ? w.height : void 0;
     const sl = w.slope;
     const slope = sl ? { p: [w.a[0], w.a[1]], q: [w.b[0], w.b[1]], h0: Math.max(0.05, sl[0]), h1: Math.max(0.05, sl[1]) } : void 0;
@@ -462,7 +452,6 @@ function locateOnWalls(walls, room, edge, offset) {
   return null;
 }
 function placeWallPlate(walls, f, floorHeight, base) {
-  var _a;
   const a = f.rotation * Math.PI / 180;
   const front = [-Math.sin(a), Math.cos(a)];
   const d = Math.max(5e-3, f.d);
@@ -485,7 +474,7 @@ function placeWallPlate(walls, f, floorHeight, base) {
     const px = w.a[0] + u[0] * s;
     const pz = w.a[1] + u[1] * s;
     const at = inside ? face + side * (d / 2) : t;
-    const top = w.slope ? slopeTop(w.slope, f.x, f.z) : Math.min(floorHeight, (_a = w.height) != null ? _a : floorHeight);
+    const top = w.slope ? slopeTop(w.slope, f.x, f.z) : Math.min(floorHeight, w.height ?? floorHeight);
     best = { x: px + n[0] * at, z: pz + n[1] * at, top, off };
   }
   if (!best) return { x: f.x, z: f.z, y: base };

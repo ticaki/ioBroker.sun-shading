@@ -1,13 +1,12 @@
 {
-    "typescript.tsdk": "node_modules/typescript/lib",
-    "eslint.enable": true,
+    // check with TypeScript 7 like `npm run check`; needs the extension TypeScriptTeam.native-preview
+    "js/ts.experimental.useTsgo": true,
     "editor.formatOnSave": false,
-    /*"editor.defaultFormatter": "esbenp.prettier-vscode",
-    "[typescript]": {
-        "editor.codeActionsOnSave": {
-            "source.organizeImports": "explicit"
-        }
-    },*/
+    // format with Oxfmt (oxfmt.config.mts), the same as `npm run format`
+    "[typescript]": { "editor.defaultFormatter": "oxc.oxc-vscode" },
+    "[typescriptreact]": { "editor.defaultFormatter": "oxc.oxc-vscode" },
+    "[javascript]": { "editor.defaultFormatter": "oxc.oxc-vscode" },
+    "[javascriptreact]": { "editor.defaultFormatter": "oxc.oxc-vscode" },
     "json.schemas": [
         {
             "fileMatch": [
@@ -26,5 +25,6 @@
             ],
             "url": "https://raw.githubusercontent.com/ioBroker/ioBroker.admin/master/packages/jsonConfig/schemas/jsonConfig.json"
         }
-    ]
+    ],
+    "js/ts.tsdk.path": "node_modules/typescript"
 }

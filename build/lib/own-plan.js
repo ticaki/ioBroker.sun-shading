@@ -100,10 +100,7 @@ function readOwnPlan(v) {
   return { north: number(p.north, 0, -360, 360), height: number(p.height, 2.5, 0.5, 100), walls, windows, slabs };
 }
 function ownBuilding(plan) {
-  const height = Math.max(plan.height, ...plan.walls.map((w) => {
-    var _a;
-    return (_a = w.height) != null ? _a : 0;
-  }));
+  const height = Math.max(plan.height, ...plan.walls.map((w) => w.height ?? 0));
   return {
     floors: [
       {
@@ -126,16 +123,13 @@ function ownBuilding(plan) {
         })),
         furniture: [],
         outdoor: [],
-        walls: plan.walls.map((w) => {
-          var _a;
-          return {
-            id: w.id,
-            a: w.a,
-            b: w.b,
-            thickness: w.thickness,
-            height: (_a = w.height) != null ? _a : plan.height
-          };
-        })
+        walls: plan.walls.map((w) => ({
+          id: w.id,
+          a: w.a,
+          b: w.b,
+          thickness: w.thickness,
+          height: w.height ?? plan.height
+        }))
       }
     ],
     settings: {

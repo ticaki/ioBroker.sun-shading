@@ -176,6 +176,7 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
         // an empty sheet: a few metres around the origin
         setView(fitView(bounds ?? [-6, -4, 6, 4], width, props.height));
         // what is drawn is left out on purpose: drawing and resizing the page shall not undo zoom and pan
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [props.viewKey, floor, props.fit, props.height, measured]);
 
     // another tool, or Escape, drops a slab that is not closed yet

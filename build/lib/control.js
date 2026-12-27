@@ -29,11 +29,9 @@ function moreOpen(position, rules) {
   return Math.abs(position - rules.open) < Math.abs(rules.shade - rules.open) - rules.tolerance;
 }
 function movedAway(memory, rules, input) {
-  var _a;
-  return !memory.passive && input.position !== void 0 && input.now - ((_a = memory.moved) != null ? _a : 0) > rules.settle && Math.abs(input.position - rules.shade) > rules.tolerance;
+  return !memory.passive && input.position !== void 0 && input.now - (memory.moved ?? 0) > rules.settle && Math.abs(input.position - rules.shade) > rules.tolerance;
 }
 function shutterStep(memory, rules, input) {
-  var _a;
   const { now, need, position } = input;
   switch (memory.phase) {
     case "idle":
@@ -75,7 +73,7 @@ function shutterStep(memory, rules, input) {
       }
       return {
         memory: { phase: "idle", since: now },
-        set: rules.endAction === "open" ? rules.open : (_a = memory.restore) != null ? _a : rules.open
+        set: rules.endAction === "open" ? rules.open : memory.restore ?? rules.open
       };
     case "held":
       if (need) {
@@ -88,7 +86,6 @@ function shutterStep(memory, rules, input) {
   }
 }
 function readMemory(v) {
-  var _a;
   if (typeof v !== "object" || v === null) {
     return IDLE;
   }
@@ -100,7 +97,7 @@ function readMemory(v) {
   }
   return {
     phase,
-    since: (_a = n(m.since)) != null ? _a : 0,
+    since: n(m.since) ?? 0,
     restore: n(m.restore),
     moved: n(m.moved),
     passive: m.passive === true ? true : void 0,

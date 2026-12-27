@@ -81,9 +81,8 @@ function zonePoints(zone, elevation, grid) {
   return out;
 }
 function pointsLight(scene, points, toSun, options) {
-  var _a;
   const up = toSun[1] > 0;
-  const mirrors = up ? ((_a = options.mirrors) != null ? _a : []).map((m) => ({ m, d: (0, import_trace.mirrored)(m, toSun) })) : [];
+  const mirrors = up ? (options.mirrors ?? []).map((m) => ({ m, d: (0, import_trace.mirrored)(m, toSun) })) : [];
   return points.map(({ p, n }) => {
     const facing = up && n[0] * toSun[0] + n[1] * toSun[1] + n[2] * toSun[2] > 1e-6;
     const direct = facing ? (0, import_trace.trace)(scene, p, toSun, options) : void 0;
@@ -99,11 +98,10 @@ function pointsLight(scene, points, toSun, options) {
         return { p, facing: true, lit: true, through: hit.through, mirror: hit.mirror, at: hit.at };
       }
     }
-    return { p, facing, lit: false, through: [], by: direct == null ? void 0 : direct.by };
+    return { p, facing, lit: false, through: [], by: direct?.by };
   });
 }
 function lightOf(points) {
-  var _a;
   const out = { facing: 0, lit: 0, byWindow: {}, open: 0 };
   for (const point of points) {
     if (!point.facing) {
@@ -118,7 +116,7 @@ function lightOf(points) {
       out.open++;
     }
     for (const key of point.through) {
-      out.byWindow[key] = ((_a = out.byWindow[key]) != null ? _a : 0) + 1;
+      out.byWindow[key] = (out.byWindow[key] ?? 0) + 1;
     }
   }
   return out;
