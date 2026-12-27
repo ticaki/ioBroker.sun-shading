@@ -120,6 +120,11 @@ tests.integration(path.join(__dirname, '..'), {
                 await start(harness, { windows: { 'eg/w1': { setId: BLIND, actualId: '', shade: null, enabled: true } } });
 
                 await until('the blind goes into sun protection', async () => (await value(harness, BLIND)) === 20);
+                // the states of the window follow the blind within the same look
+                await until(
+                    'the window shows its position',
+                    async () => (await value(harness, `${NS}.windows.eg_w1.position`)) === 20,
+                );
                 expect(await value(harness, `${NS}.info.connection`)).to.equal(true);
                 expect(await value(harness, `${NS}.zones.desk.sunlit`)).to.equal(true);
                 expect(JSON.parse(await value(harness, `${NS}.zones.desk.windows`))).to.deep.equal(['eg/w1']);
@@ -132,6 +137,10 @@ tests.integration(path.join(__dirname, '..'), {
                 // switched off: the blind goes back to where it stood
                 await harness.states.setStateAsync(`${NS}.enabled`, { val: false, ack: false });
                 await until('the blind goes back', async () => (await value(harness, BLIND)) === 100);
+                await until(
+                    'the window shows its position',
+                    async () => (await value(harness, `${NS}.windows.eg_w1.position`)) === 100,
+                );
                 expect(await value(harness, `${NS}.windows.eg_w1.shading`)).to.equal(false);
                 expect(await value(harness, `${NS}.windows.eg_w1.position`)).to.equal(100);
             });
@@ -145,8 +154,9 @@ tests.integration(path.join(__dirname, '..'), {
 
                 const shading = `${NS}.windows.eg_w1.shading`;
                 const position = `${NS}.windows.eg_w1.position`;
-                await until('the window counts as shaded', async () => (await value(harness, shading)) === true);
-                expect(await value(harness, position)).to.equal(35);
+                // the position is the last state of a look that is written
+                await until('the window counts as shaded', async () => (await value(harness, position)) === 35);
+                expect(await value(harness, shading)).to.equal(true);
                 expect(await value(harness, `${NS}.windows.eg_w1.share`)).to.be.greaterThan(0);
                 expect(await value(harness, `${NS}.windows.eg_w1.demand`)).to.equal(100);
                 // no blind was moved
