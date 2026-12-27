@@ -1,0 +1,239 @@
+{
+    "i18n": true,
+    "type": "tabs",
+    "items": {
+        "_editor": {
+            "type": "panel",
+            "label": "tabEditor",
+            "items": {
+                "_editorComponent": {
+                    "type": "custom",
+                    "guiApi": 2,
+                    "i18n": false,
+                    "url": "custom/customComponents.js",
+                    "name": "SunShadingAdminComponents/Components/ShadingEditor",
+                    "bundlerType": "module",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                }
+            }
+        },
+        "_windows": {
+            "type": "panel",
+            "label": "tabWindows",
+            "items": {
+                "_windowsComponent": {
+                    "type": "custom",
+                    "guiApi": 2,
+                    "i18n": false,
+                    "url": "custom/customComponents.js",
+                    "name": "SunShadingAdminComponents/Components/WindowTable",
+                    "bundlerType": "module",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                }
+            }
+        },
+        "_behaviour": {
+            "type": "panel",
+            "label": "tabBehaviour",
+            "items": {
+                "shadePosition": {
+                    "type": "number",
+                    "label": "shadePosition",
+                    "help": "shadePositionHelp",
+                    "default": 20,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
+                "openPosition": {
+                    "type": "number",
+                    "label": "openPosition",
+                    "help": "openPositionHelp",
+                    "default": 100,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
+                "endAction": {
+                    "type": "select",
+                    "label": "endAction",
+                    "default": "restore",
+                    "options": [
+                        {
+                            "label": "endRestore",
+                            "value": "restore"
+                        },
+                        {
+                            "label": "endOpen",
+                            "value": "open"
+                        },
+                        {
+                            "label": "endNone",
+                            "value": "none"
+                        }
+                    ],
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
+                "delayOn": {
+                    "type": "number",
+                    "label": "delayOn",
+                    "help": "delayOnHelp",
+                    "default": 2,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3,
+                    "min": 0,
+                    "max": 1440,
+                    "unit": "unitMinutes",
+                    "newLine": true
+                },
+                "delayOff": {
+                    "type": "number",
+                    "label": "delayOff",
+                    "help": "delayOffHelp",
+                    "default": 15,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3,
+                    "min": 0,
+                    "max": 1440,
+                    "unit": "unitMinutes"
+                },
+                "minElevation": {
+                    "type": "number",
+                    "label": "minElevation",
+                    "help": "minElevationHelp",
+                    "default": 3,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3,
+                    "min": 0,
+                    "max": 90,
+                    "unit": "°",
+                    "newLine": true
+                },
+                "interval": {
+                    "type": "number",
+                    "label": "interval",
+                    "help": "intervalHelp",
+                    "default": 60,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3,
+                    "min": 10,
+                    "max": 3600,
+                    "unit": "unitSeconds"
+                },
+                "_sensors": {
+                    "type": "custom",
+                    "guiApi": 2,
+                    "i18n": false,
+                    "url": "custom/customComponents.js",
+                    "name": "SunShadingAdminComponents/Components/SensorTable",
+                    "bundlerType": "module",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12,
+                    "newLine": true
+                }
+            }
+        },
+        "_geometry": {
+            "type": "panel",
+            "label": "tabGeometry",
+            "items": {
+                "grid": {
+                    "type": "number",
+                    "label": "grid",
+                    "help": "gridHelp",
+                    "default": 5,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 6,
+                    "xl": 6,
+                    "min": 1,
+                    "max": 100,
+                    "unit": "cm"
+                },
+                "roofThickness": {
+                    "type": "number",
+                    "label": "roofThickness",
+                    "help": "roofThicknessHelp",
+                    "default": 25,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 6,
+                    "xl": 6,
+                    "min": 0,
+                    "max": 200,
+                    "unit": "cm",
+                    "newLine": true
+                },
+                "doorsOpen": {
+                    "type": "checkbox",
+                    "label": "doorsOpen",
+                    "help": "doorsOpenHelp",
+                    "default": true,
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "atticCeiling": {
+                    "type": "checkbox",
+                    "label": "atticCeiling",
+                    "help": "atticCeilingHelp",
+                    "default": true,
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "solidRailing": {
+                    "type": "checkbox",
+                    "label": "solidRailing",
+                    "help": "solidRailingHelp",
+                    "default": false,
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                }
+            }
+        }
+    }
+}

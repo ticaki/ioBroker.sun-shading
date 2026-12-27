@@ -1,0 +1,185 @@
+![Logo](admin/sun-shading.png)
+# ioBroker.sun-shading
+
+[![NPM version](https://img.shields.io/npm/v/iobroker.sun-shading.svg)](https://www.npmjs.com/package/iobroker.sun-shading)
+[![Downloads](https://img.shields.io/npm/dm/iobroker.sun-shading.svg)](https://www.npmjs.com/package/iobroker.sun-shading)
+![Number of Installations](https://iobroker.live/badges/sun-shading-installed.svg)
+![Current version in stable repository](https://iobroker.live/badges/sun-shading-stable.svg)
+
+[![NPM](https://nodei.co/npm/iobroker.sun-shading.png?downloads=true)](https://nodei.co/npm/iobroker.sun-shading/)
+
+**Tests:** ![Test and Release](https://github.com/ticaki/ioBroker.sun-shading/workflows/Test%20and%20Release/badge.svg)
+
+## Sun shading adapter for ioBroker
+
+**[Deutsche Anleitung](docs/de/README.md)**
+
+This adapter moves a shutter into sun protection exactly while the sun shines through its window onto a place you
+care about: a sofa, a desk, a screen, a patch of floor.
+
+It takes the house from the 3D floor plan of the [3D Home](https://github.com/psychoschurik/ioBroker.home3d) adapter
+(home3d) and follows the rays of the sun through it. Outer and inner walls with the depth of their window reveals,
+floors and ceilings, the roof with its overhangs, roof windows, gable windows that follow the slope, and balconies all
+cast their shadow. Doors count as open unless you say otherwise; passages without a door always are.
+
+Without home3d the adapter works with a plan of its own: draw the walls in the settings, put the windows into them
+and add slabs (a ceiling, a canopy, a balcony) with their heights.
+
+### How it works
+
+1. In the settings, choose the project and the plan of home3d, or draw a simple plan of your own.
+2. Draw **zones** into the plan: boxes with a footprint, a lower and an upper edge. Any number of zones is possible,
+   and a zone can count for all windows or only for some.
+3. Give each window its shutter: the state the position is written to. For windows that have a blind in home3d, the
+   states are taken over with one click. A window without such a state is fine too: the adapter then only shows in its
+   own states what it would do, for a script of yours or a window without a motor.
+4. From then on the adapter looks at the sun in a fixed interval. Every zone is covered with points; from each point
+   that faces the sun a ray is followed to the sun. If enough of a zone lies in the sun through a window, the shutter
+   of that window goes to its sun protection position. When the sun is gone, it goes back to where it was.
+
+The settings show the house in 3D with the zones, the sun of now or of any day and time, and the rays that reach a
+zone, so you can see what the adapter sees.
+
+![Example: direct sunlight and sunlight by way of a mirror](img/example-mirror.png)
+
+*The living room from above on a winter afternoon. Yellow: where the sun falls into the room. The small zone on the
+left lies in the direct sun (yellow rays). The zone on the right gets no direct sun, but the mirror throws it there
+(turquoise rays and the pale turquoise patch on floor and wall). The arrows outside show where the sun comes in;
+orange ones mark the windows that ask for sun protection.*
+
+### What decides whether a shutter moves
+
+- **The geometry.** Only windows the sun really comes through, onto a zone.
+- **Sensors (optional).** Any number of states with a number: illuminance, UV index, radiation, temperature, wind …
+  from a sensor of your own or from a weather adapter. Usually one state decides for the whole house; a sensor can
+  also be set for some windows only. Each has two limits. It agrees from the first one on and until the value has passed the second; with the first
+  below the second it counts the other way round (a value that must stay low). All active sensors must agree.
+- **Height of the sun.** Below a minimum nothing is shaded.
+- **Waiting times.** The sun must lie on a zone for some minutes before the shutter moves, and be gone for some
+  minutes before it moves back, so a passing cloud does not move it twice.
+- **You.** A shutter that is already further down is left alone. If somebody moves a shutter while it shades, the
+  adapter keeps its hands off it until the sun was gone. The state `enabled` switches everything off.
+
+### With a shutter control adapter (shuttercontrol)
+
+You do not need this adapter to drive your shutters. If you already use
+[shuttercontrol](https://github.com/simatec/ioBroker.shuttercontrol), keep it: it goes on doing everything it does
+(times, delays, window contacts, holidays, manual driving). This adapter only tells it **when the sun really shines
+through a window onto one of your zones**.
+
+**The idea in one sentence:** for every window this adapter has a state with a number, and shuttercontrol looks at
+that number instead of at a thermometer.
+
+| State of this adapter | What it says |
+| --- | --- |
+| `sun-shading.0.windows.<window>.demand` | `100` = shade now, `0` = do not. Already includes the sensors you set up in this adapter. **Use this one if you are not sure.** |
+| `sun-shading.0.windows.<window>.share` | How many percent of a zone lie in the sun through this window (0 … 100). For those who want to choose the limit in shuttercontrol themselves. |
+
+**Step by step**
+
+1. In this adapter: choose the plan, draw your zones. On the tab for the shutters, leave the state of the shutter
+   **empty** for every window that shuttercontrol drives. Otherwise two adapters would move the same shutter.
+2. Save, and look into the objects: under `sun-shading.0.windows` there is now a folder for each window. Copy the id
+   of its state `demand`.
+3. In shuttercontrol, open the shutter that hangs in front of this window and go to its sun protection settings:
+
+   | Field in shuttercontrol | What to enter |
+   | --- | --- |
+   | Type of sun protection control | **Outdoor temperature / light sensor** (the one *without* "direction") |
+   | Outdoor temperature object ID | the id from step 2, e.g. `sun-shading.0.windows.living_room_window.demand` |
+   | Setpoint outside temperature | `50` |
+   | Hysteresis outside temperature | `10` |
+   | Object ID of the sun protection light sensor | empty, or your brightness sensor if you want it to decide as well |
+   | Roller shutter height when moving down | how far the shutter shall close for sun protection |
+
+4. Repeat step 3 for every shutter, each with the state of **its** window.
+
+**Why does this work, the field says "temperature"?** shuttercontrol does not care what the number means. It shades
+as soon as the number is at or above the setpoint, and stops when it has fallen below it. `demand` is 100 or 0, the
+setpoint is 50: at 100 shuttercontrol shades, at 0 it stops. Nothing has to be a temperature.
+
+**What you no longer need there:** the direction of the window and the "+/- range of the sun position". They are
+the rough guess ("the sun is somewhere in the south") that this adapter replaces by following the rays.
+
+**Things to know**
+
+- This adapter writes nothing into shuttercontrol. shuttercontrol reads the state; you can switch either of them off
+  without breaking the other.
+- The field for the outdoor temperature is taken by this state, so shuttercontrol cannot also look at a real
+  thermometer for this shutter. If the temperature shall count, enter the thermometer as a sensor in this adapter:
+  `demand` then only says 100 while it is warm enough.
+- `demand` changes at once. The delays before and after shading are those you set in shuttercontrol.
+- With `share` instead of `demand`, the setpoint is the percentage from which you want shading: `1` = as soon as any
+  sun touches a zone, `20` = from a fifth of the zone on. `share` knows nothing about your sensors.
+- This was set up after the documentation of shuttercontrol 3.0; the names of the fields may differ in other versions.
+
+### Mirrors
+
+The adapter also follows the sun by way of mirrors: a zone a mirror throws the sun on asks for the shutter of the
+window the sun came through.
+
+- Furniture of home3d that is a mirror by its kind or its name ("mirror", "Spiegel") is listed in the settings; tick
+  the ones to follow. They are taken as upright, the front is the side home3d shows as the front.
+- Mirrors of your own are put into the plan as a flat rectangle: place, width and height, lower edge, turn and lean.
+
+### States
+
+| State | Meaning |
+| --- | --- |
+| `enabled` | Sun protection switched on (writable) |
+| `sun.azimuth`, `sun.elevation` | Where the sun stands |
+| `zones.<zone>.sunlit` | The sun lies on the zone through a window that counts for it |
+| `zones.<zone>.share` | Share of the sunward faces of the zone that lies in the sun |
+| `zones.<zone>.windows` | The windows whose shutters this zone asks for |
+| `windows.<window>.sunlit` | The sun reaches a zone through this window |
+| `windows.<window>.share` | Largest share of a zone that lies in the sun through this window, in percent: the plain geometry, without waiting times and sensors |
+| `windows.<window>.demand` | 100 while the sun reaches a zone through this window and the sensors agree, else 0; without the waiting times |
+| `windows.<window>.shading` | The shutter of this window is, or would be, in sun protection |
+| `windows.<window>.position` | The position the adapter wants the shutter of this window at |
+
+The states of a window exist for every window of the plan, with or without a shutter behind it. `shading` and
+`position` follow the waiting times and the sensors, so a script can simply follow them.
+
+### What it does not know
+
+- Neighbouring houses, trees and the terrain: they are not in the plan.
+- Stairwells: a floor is closed over the whole area of its rooms.
+- Furniture casts no shadow; it is only drawn.
+- A mirror throws the sun on once: light from one mirror to another is not followed.
+- Whether a shutter is down already does not change the calculation: the adapter asks where the sun would fall.
+
+### Third party
+
+The walls and roofs are computed with the geometry code of home3d itself (`src/lib/home3d`, MIT, Copyright (c) 2026
+Mastershort, Denis Haev, psychoschurik), so that the house is the one home3d draws. See `src/lib/home3d/LICENSE-home3d`.
+
+## Changelog
+<!--
+    Placeholder for the next version (at the beginning of the line):
+    ### **WORK IN PROGRESS**
+-->
+### **WORK IN PROGRESS**
+- (ticaki) initial release
+
+## License
+MIT License
+
+Copyright (c) 2026 ticaki <github@renopoint.de>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

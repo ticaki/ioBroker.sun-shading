@@ -1,0 +1,494 @@
+"use strict";
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+var utils = __toESM(require("@iobroker/adapter-core"));
+var import_register = require("source-map-support/register");
+var import_control = require("./lib/control");
+var import_own_plan = require("./lib/own-plan");
+var import_plan_read = require("./lib/plan-read");
+var import_mirrors = require("./lib/mirrors");
+var import_scene = require("./lib/scene");
+var import_settings = require("./lib/settings");
+var import_sun = require("./lib/sun");
+var import_zones = require("./lib/zones");
+const HOME3D_FILE = "data.json";
+const PLAN_RETRY = 5 * 6e4;
+const TOLERANCE = 2;
+const SETTLE = 3 * 6e4;
+class SunShading extends utils.Adapter {
+  settings = (0, import_settings.readSettings)({});
+  scene;
+  points = /* @__PURE__ */ new Map();
+  shutters = [];
+  memory = {};
+  memoryStored = "";
+  place;
+  enabled = true;
+  /** per sensor (its place in the settings): whether it agrees to shading */
+  agrees = /* @__PURE__ */ new Map();
+  mirrors = [];
+  values = /* @__PURE__ */ new Map();
+  timer;
+  retry;
+  watched;
+  busy = false;
+  unloaded = false;
+  constructor(options = {}) {
+    super({
+      ...options,
+      name: "sun-shading"
+    });
+    this.on("ready", this.onReady.bind(this));
+    this.on("stateChange", this.onStateChange.bind(this));
+    this.on("fileChange", this.onFileChange.bind(this));
+    this.on("unload", this.onUnload.bind(this));
+  }
+  /**
+   * Is called when databases are connected and adapter received configuration.
+   */
+  async onReady() {
+    var _a, _b, _c, _d;
+    await this.setState("info.connection", false, true);
+    this.settings = (0, import_settings.readSettings)(this.config);
+    const system = await this.getForeignObjectAsync("system.config");
+    const place = [(_a = system == null ? void 0 : system.common) == null ? void 0 : _a.latitude, (_b = system == null ? void 0 : system.common) == null ? void 0 : _b.longitude].map(
+      (v) => v === void 0 || v === null || v === "" ? NaN : Number(v)
+    );
+    if (place.every((v) => Number.isFinite(v))) {
+      this.place = { latitude: place[0], longitude: place[1] };
+    } else {
+      this.log.error("The position of the house is missing: set latitude and longitude in the system settings.");
+    }
+    await this.createObjects();
+    this.enabled = ((_c = await this.getStateAsync("enabled")) == null ? void 0 : _c.val) !== false;
+    try {
+      const stored = JSON.parse(String(((_d = await this.getStateAsync("info.shutters")) == null ? void 0 : _d.val) || "{}"));
+      for (const [id, m] of Object.entries(stored != null ? stored : {})) {
+        this.memory[id] = (0, import_control.readMemory)(m);
+      }
+    } catch {
+    }
+    const read = /* @__PURE__ */ new Set();
+    for (const w of Object.values(this.settings.windows)) {
+      if (w.setId && w.enabled) {
+        read.add(w.actualId || w.setId);
+      }
+    }
+    for (const sensor of this.settings.sensors) {
+      if (sensor.enabled) {
+        read.add(sensor.id);
+      }
+    }
+    for (const id of read) {
+      const state = await this.getForeignStateAsync(id).catch(() => void 0);
+      this.takeValue(id, state == null ? void 0 : state.val);
+      await this.subscribeForeignStatesAsync(id);
+    }
+    await this.subscribeStatesAsync("enabled");
+    const { kind, instance, project } = this.settings.source;
+    if (kind === "home3d") {
+      if (!instance || !project) {
+        this.log.warn("No plan of home3d is chosen yet: open the settings of this instance and choose one.");
+        return;
+      }
+      this.watched = { instance, file: `${project}/${HOME3D_FILE}` };
+      await this.subscribeForeignFiles(instance, this.watched.file).catch(
+        (e) => this.log.debug(`Watching the plan of home3d failed: ${e}`)
+      );
+    } else if (!this.settings.ownPlan.walls.length && !this.settings.ownPlan.slabs.length) {
+      this.log.warn("The plan is empty yet: open the settings of this instance and draw the walls.");
+    }
+    await this.loadPlan();
+    this.timer = this.setInterval(() => void this.look(), this.settings.interval * 1e3);
+    await this.look();
+  }
+  /** The states of the zones and windows as they are configured; those of removed ones are deleted. */
+  async createObjects() {
+    const wanted = /* @__PURE__ */ new Set();
+    const add = async (id, obj) => {
+      wanted.add(`${this.namespace}.${id}`);
+      await this.extendObject(id, obj);
+    };
+    const state = (name, type, role, extra = {}) => ({
+      type: "state",
+      common: { name, type, role, read: true, write: false, ...extra },
+      native: {}
+    });
+    await add(
+      "enabled",
+      state("Sun protection switched on", "boolean", "switch.enable", { write: true, def: true })
+    );
+    await add("info.shutters", state("What the adapter remembers of the blinds", "string", "json"));
+    await add("sun", { type: "channel", common: { name: "Sun" }, native: {} });
+    await add("sun.azimuth", state("Direction of the sun", "number", "value.sun.azimuth", { unit: "\xB0" }));
+    await add("sun.elevation", state("Height of the sun", "number", "value.sun.elevation", { unit: "\xB0" }));
+    await add("zones", { type: "folder", common: { name: "Zones" }, native: {} });
+    for (const zone of this.settings.zones) {
+      const id = `zones.${zone.id}`;
+      await add(id, { type: "channel", common: { name: zone.name }, native: {} });
+      await add(`${id}.sunlit`, state("The sun lies on it through a window", "boolean", "indicator"));
+      await add(`${id}.share`, state("Share of its sunward faces in the sun", "number", "value", { unit: "%" }));
+      await add(`${id}.windows`, state("Windows the sun comes through", "string", "json"));
+    }
+    await add("windows", { type: "folder", common: { name: "Windows" }, native: {} });
+    const existing = await this.getAdapterObjectsAsync();
+    for (const id of Object.keys(existing)) {
+      const own = id.slice(this.namespace.length + 1);
+      if (own.startsWith("zones.") && !wanted.has(id)) {
+        await this.delObjectAsync(own);
+      }
+    }
+  }
+  /**
+   * The blinds of the windows of the plan. Windows that write to the same state share one blind; a window without
+   * a state has one of its own that exists only in the states of the adapter.
+   *
+   * @param scene the house
+   */
+  async buildShutters(scene) {
+    var _a, _b, _c;
+    const byId = /* @__PURE__ */ new Map();
+    const wanted = /* @__PURE__ */ new Set();
+    for (const window of scene.windows) {
+      const w = this.settings.windows[window.key];
+      if (w && !w.enabled) {
+        continue;
+      }
+      const id = (w == null ? void 0 : w.setId) || `virtual:${window.key}`;
+      const shutter = (_c = byId.get(id)) != null ? _c : {
+        id,
+        setId: (_a = w == null ? void 0 : w.setId) != null ? _a : "",
+        actualId: (w == null ? void 0 : w.setId) ? w.actualId || w.setId : "",
+        windows: [],
+        shade: (_b = w == null ? void 0 : w.shade) != null ? _b : this.settings.shadePosition
+      };
+      shutter.windows.push(window.key);
+      byId.set(id, shutter);
+      const own = `windows.${(0, import_settings.safeId)(window.key)}`;
+      const name = [window.roomName, window.name].filter(Boolean).join(": ");
+      const state = (text, type, role, def) => ({
+        type: "state",
+        common: { name: text, type, role, read: true, write: false, def },
+        native: {}
+      });
+      for (const [sub, obj] of [
+        ["", { type: "channel", common: { name }, native: { window: window.key } }],
+        [".sunlit", state("The sun reaches a zone through this window", "boolean", "indicator", false)],
+        [
+          ".share",
+          {
+            type: "state",
+            common: {
+              name: "Share of a zone that lies in the sun through this window",
+              type: "number",
+              role: "value",
+              unit: "%",
+              read: true,
+              write: false,
+              def: 0
+            },
+            native: {}
+          }
+        ],
+        [
+          ".demand",
+          {
+            type: "state",
+            common: {
+              name: "Sun protection is wanted: 100 while the sun reaches a zone and the sensors agree, else 0",
+              type: "number",
+              role: "value",
+              unit: "%",
+              read: true,
+              write: false,
+              def: 0
+            },
+            native: {}
+          }
+        ],
+        [".shading", state("Its blind is, or would be, in sun protection", "boolean", "indicator", false)],
+        [
+          ".position",
+          state(
+            "Position the adapter wants its blind at",
+            "number",
+            "level.blind",
+            this.settings.openPosition
+          )
+        ]
+      ]) {
+        wanted.add(`${this.namespace}.${own}${sub}`);
+        await this.extendObject(`${own}${sub}`, obj);
+      }
+      if (!await this.getStateAsync(`${own}.position`)) {
+        await this.setState(`${own}.position`, this.settings.openPosition, true);
+      }
+    }
+    for (const key of Object.keys(this.settings.windows)) {
+      if (this.settings.windows[key].setId && !scene.windows.some((w) => w.key === key)) {
+        this.log.warn(`Window ${key} has a blind in the settings, but is not in the plan any more.`);
+      }
+    }
+    for (const id of Object.keys(await this.getAdapterObjectsAsync())) {
+      const own = id.slice(this.namespace.length + 1);
+      if (own.startsWith("windows.") && !wanted.has(id)) {
+        await this.delObjectAsync(own);
+      }
+    }
+    this.shutters = [...byId.values()];
+    for (const id of Object.keys(this.memory)) {
+      if (!byId.has(id)) {
+        delete this.memory[id];
+      }
+    }
+  }
+  async loadPlan() {
+    var _a, _b, _c;
+    this.clearTimeout(this.retry);
+    this.retry = void 0;
+    const { kind, instance, project, plan } = this.settings.source;
+    const file = `${project}/${HOME3D_FILE}`;
+    const options = {
+      roofThickness: this.settings.roofThickness / 100,
+      atticCeiling: this.settings.atticCeiling,
+      solidRailing: this.settings.solidRailing
+    };
+    try {
+      let scene;
+      if (kind === "own") {
+        scene = (0, import_own_plan.buildOwnScene)(this.settings.ownPlan, options);
+      } else {
+        if (!await this.fileExistsAsync(instance, file)) {
+          throw new import_plan_read.PlanError(`${instance} has no file ${file}`);
+        }
+        const text = (_c = (_b = (_a = await this.readFileAsync(instance, file)) == null ? void 0 : _a.file) == null ? void 0 : _b.toString()) != null ? _c : "";
+        scene = (0, import_scene.buildScene)((0, import_plan_read.readBuilding)(JSON.parse(text), plan), options);
+      }
+      for (const warning of scene.warnings) {
+        this.log.warn(`Plan of home3d: ${warning}`);
+      }
+      this.points.clear();
+      for (const zone of this.settings.zones) {
+        const floor = scene.floors.find((f) => f.id === zone.floor);
+        if (!floor) {
+          this.log.warn(`Zone ${zone.name}: its floor "${zone.floor}" is not in the plan, it is left out.`);
+          continue;
+        }
+        this.points.set(zone.id, (0, import_zones.zonePoints)(zone, floor.elevation, this.settings.grid / 100));
+      }
+      await this.buildShutters(scene);
+      this.mirrors = (0, import_mirrors.trackedMirrors)(scene, this.settings);
+      for (const key of this.settings.mirrors) {
+        if (!scene.mirrors.some((m) => m.key === key)) {
+          this.log.warn(`Mirror ${key} is chosen in the settings, but is not in the plan any more.`);
+        }
+      }
+      this.scene = scene;
+      this.log.info(
+        `Plan of ${kind === "own" ? "the settings" : `${instance}/${project}`} read: ${scene.floors.length} floors, ${scene.windows.length} windows, ${this.points.size} zones, ${this.mirrors.length} mirrors.`
+      );
+      await this.setState("info.connection", true, true);
+    } catch (e) {
+      this.log.warn(`The plan cannot be read: ${(e == null ? void 0 : e.message) || e}`);
+      if (!this.scene) {
+        await this.setState("info.connection", false, true);
+      }
+      if (!this.unloaded) {
+        this.retry = this.setTimeout(() => void this.loadPlan(), PLAN_RETRY);
+      }
+    }
+  }
+  /**
+   * A value another state reports: a position of a blind, the brightness or the temperature.
+   *
+   * @param id id of the state
+   * @param val its value
+   */
+  takeValue(id, val) {
+    const n = typeof val === "boolean" ? Number(val) : typeof val === "string" && val.trim() ? Number(val) : val;
+    if (typeof n === "number" && Number.isFinite(n)) {
+      this.values.set(id, n);
+    } else {
+      this.values.delete(id);
+    }
+    this.settings.sensors.forEach((sensor, index) => {
+      var _a;
+      if (sensor.id === id && sensor.enabled) {
+        this.agrees.set(
+          index,
+          (0, import_control.sensorAgrees)((_a = this.agrees.get(index)) != null ? _a : true, this.values.get(id), sensor.on, sensor.off)
+        );
+      }
+    });
+  }
+  /** One look at the sun: where it lies, which windows it comes through, and what the blinds do. */
+  async look() {
+    var _a, _b, _c;
+    if (this.busy || this.unloaded || !this.scene || !this.place) {
+      return;
+    }
+    this.busy = true;
+    try {
+      const now = Date.now();
+      const settings = this.settings;
+      const sun = (0, import_sun.sunPosition)(now, this.place.latitude, this.place.longitude);
+      await this.setStateChangedAsync("sun.azimuth", Math.round(sun.azimuth * 10) / 10, true);
+      await this.setStateChangedAsync("sun.elevation", Math.round(sun.elevation * 10) / 10, true);
+      const toSun = (0, import_sun.sunVector)(sun, this.scene.north);
+      const up = sun.elevation >= settings.minElevation;
+      const needed = /* @__PURE__ */ new Set();
+      const shares = /* @__PURE__ */ new Map();
+      for (const zone of settings.zones) {
+        const points = this.points.get(zone.id);
+        if (!points) {
+          continue;
+        }
+        const light = up && zone.enabled ? (0, import_zones.zoneLight)(this.scene, points, toSun, { doorsOpen: settings.doorsOpen, mirrors: this.mirrors }) : { facing: 0, lit: 0, byWindow: {}, open: 0 };
+        const windows = (0, import_zones.zoneWindows)(zone, light);
+        for (const [key, count] of Object.entries(light.byWindow)) {
+          if (!zone.windows.length || zone.windows.includes(key)) {
+            shares.set(key, Math.max((_a = shares.get(key)) != null ? _a : 0, count / light.facing * 100));
+          }
+        }
+        for (const key of windows) {
+          needed.add(key);
+        }
+        const id = `zones.${zone.id}`;
+        await this.setStateChangedAsync(`${id}.sunlit`, windows.length > 0, true);
+        await this.setStateChangedAsync(
+          `${id}.share`,
+          light.facing ? Math.round(light.lit / light.facing * 100) : 0,
+          true
+        );
+        await this.setStateChangedAsync(`${id}.windows`, JSON.stringify(windows), true);
+      }
+      for (const shutter of this.shutters) {
+        const sunlit = shutter.windows.some((key) => needed.has(key));
+        const sensors = settings.sensors.every(
+          (s, index) => {
+            var _a2;
+            return !s.enabled || s.windows.length > 0 && !shutter.windows.some((key) => s.windows.includes(key)) || ((_a2 = this.agrees.get(index)) != null ? _a2 : true);
+          }
+        );
+        const wanted = this.enabled && up && sensors;
+        const rules = {
+          shade: shutter.shade,
+          open: settings.openPosition,
+          delayOn: settings.delayOn * 6e4,
+          delayOff: settings.delayOff * 6e4,
+          endAction: settings.endAction,
+          tolerance: TOLERANCE,
+          settle: SETTLE
+        };
+        const before = (_b = this.memory[shutter.id]) != null ? _b : import_control.IDLE;
+        const step = (0, import_control.shutterStep)(before, rules, {
+          now,
+          need: wanted && sunlit,
+          position: shutter.actualId ? this.values.get(shutter.actualId) : void 0
+        });
+        this.memory[shutter.id] = step.memory;
+        if (step.set !== void 0) {
+          const what = step.memory.phase === "shading" ? "sun protection" : "sun is gone";
+          if (shutter.setId) {
+            this.log.info(`${shutter.setId}: ${what}, position ${step.set}`);
+            await this.setForeignStateAsync(shutter.setId, step.set, false);
+          } else {
+            this.log.debug(`${shutter.windows.join(", ")}: ${what}, position ${step.set}`);
+          }
+        } else if (before.phase !== step.memory.phase) {
+          this.log.debug(`${shutter.id}: ${before.phase} -> ${step.memory.phase}`);
+        }
+        const shading = step.memory.phase === "shading" || step.memory.phase === "waitOff";
+        for (const key of shutter.windows) {
+          const id = `windows.${(0, import_settings.safeId)(key)}`;
+          await this.setStateChangedAsync(`${id}.sunlit`, needed.has(key), true);
+          await this.setStateChangedAsync(`${id}.share`, Math.round(((_c = shares.get(key)) != null ? _c : 0) * 10) / 10, true);
+          await this.setStateChangedAsync(`${id}.demand`, wanted && needed.has(key) ? 100 : 0, true);
+          await this.setStateChangedAsync(`${id}.shading`, shading, true);
+          if (step.set !== void 0) {
+            await this.setStateChangedAsync(`${id}.position`, step.set, true);
+          }
+        }
+      }
+      const text = JSON.stringify(this.memory);
+      if (text !== this.memoryStored) {
+        this.memoryStored = text;
+        await this.setState("info.shutters", text, true);
+      }
+    } catch (e) {
+      this.log.error(`Looking at the sun failed: ${(e == null ? void 0 : e.stack) || e}`);
+    } finally {
+      this.busy = false;
+    }
+  }
+  /**
+   * Is called when adapter shuts down - callback has to be called under any circumstances!
+   *
+   * @param callback has to be called when everything is cleaned up
+   */
+  onUnload(callback) {
+    try {
+      this.unloaded = true;
+      this.clearInterval(this.timer);
+      this.clearTimeout(this.retry);
+      callback();
+    } catch {
+      callback();
+    }
+  }
+  /**
+   * Is called if a subscribed state changes
+   *
+   * @param id id of the state
+   * @param state the new state, null or undefined if it was deleted
+   */
+  onStateChange(id, state) {
+    if (id === `${this.namespace}.enabled`) {
+      if (state && !state.ack) {
+        this.enabled = state.val !== false;
+        void this.setState("enabled", this.enabled, true);
+        void this.look();
+      }
+      return;
+    }
+    this.takeValue(id, state == null ? void 0 : state.val);
+  }
+  /**
+   * A file of another instance changed. Only the plan of home3d is subscribed.
+   *
+   * @param id instance
+   * @param fileName path
+   */
+  onFileChange(id, fileName) {
+    var _a;
+    if (id === ((_a = this.watched) == null ? void 0 : _a.instance) && fileName === this.watched.file) {
+      void this.loadPlan().then(() => this.look());
+    }
+  }
+}
+if (require.main !== module) {
+  module.exports = (options) => new SunShading(options);
+} else {
+  (() => new SunShading())();
+}
+//# sourceMappingURL=main.js.map

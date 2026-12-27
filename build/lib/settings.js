@@ -1,0 +1,183 @@
+"use strict";
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+var settings_exports = {};
+__export(settings_exports, {
+  DEFAULT_SETTINGS: () => DEFAULT_SETTINGS,
+  readMirror: () => readMirror,
+  readSettings: () => readSettings,
+  readZone: () => readZone,
+  safeId: () => safeId
+});
+module.exports = __toCommonJS(settings_exports);
+var import_own_plan = require("./own-plan");
+const DEFAULT_SETTINGS = {
+  source: { kind: "home3d", instance: "", project: "", plan: "" },
+  ownPlan: import_own_plan.EMPTY_PLAN,
+  zones: [],
+  windows: {},
+  shadePosition: 20,
+  openPosition: 100,
+  delayOn: 2,
+  delayOff: 15,
+  endAction: "restore",
+  minElevation: 3,
+  sensors: [],
+  mirrors: [],
+  ownMirrors: [],
+  interval: 60,
+  grid: 5,
+  doorsOpen: true,
+  atticCeiling: true,
+  solidRailing: false,
+  roofThickness: 25
+};
+const isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+const text = (v, fallback = "") => typeof v === "string" ? v.slice(0, 300) : fallback;
+function number(v, fallback, min = -1e6, max = 1e6) {
+  const n = typeof v === "string" && v.trim() ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
+function keys(v) {
+  return Array.isArray(v) ? v.filter((k) => typeof k === "string" && k).map((k) => String(k)) : [];
+}
+function safeId(v) {
+  return v.replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "") || "_";
+}
+function readZone(v, used) {
+  if (!isRecord(v)) {
+    return null;
+  }
+  const w = number(v.w, 0, 0, 100);
+  const d = number(v.d, 0, 0, 100);
+  const bottom = number(v.bottom, 0, -50, 100);
+  const top = number(v.top, 0, -50, 100);
+  if ([w, d, Math.abs(top - bottom)].filter((x) => x > 0).length < 2) {
+    return null;
+  }
+  let id = safeId(text(v.id) || text(v.name) || "zone");
+  for (let i = 2; used.has(id); i++) {
+    id = `${safeId(text(v.id) || text(v.name) || "zone")}_${i}`;
+  }
+  used.add(id);
+  return {
+    id,
+    name: text(v.name) || id,
+    floor: text(v.floor),
+    x: number(v.x, 0),
+    z: number(v.z, 0),
+    w,
+    d,
+    rotation: number(v.rotation, 0, -360, 360),
+    bottom: Math.min(bottom, top),
+    top: Math.max(bottom, top),
+    windows: keys(v.windows),
+    minShare: number(v.minShare, 0, 0, 100),
+    enabled: v.enabled !== false
+  };
+}
+function readMirror(v, used) {
+  if (!isRecord(v)) {
+    return null;
+  }
+  const w = number(v.w, 0, 0, 50);
+  const h = number(v.h, 0, 0, 50);
+  if (!(w > 0) || !(h > 0)) {
+    return null;
+  }
+  const base = safeId(text(v.id) || text(v.name) || "mirror");
+  let id = base;
+  for (let i = 2; used.has(id); i++) {
+    id = `${base}_${i}`;
+  }
+  used.add(id);
+  return {
+    id,
+    name: text(v.name) || id,
+    floor: text(v.floor),
+    x: number(v.x, 0),
+    z: number(v.z, 0),
+    w,
+    h,
+    bottom: number(v.bottom, 0, -50, 100),
+    rotation: number(v.rotation, 0, -360, 360),
+    tilt: number(v.tilt, 0, -90, 90),
+    enabled: v.enabled !== false
+  };
+}
+function readSettings(native) {
+  const n = isRecord(native) ? native : {};
+  const d = DEFAULT_SETTINGS;
+  const source = isRecord(n.source) ? n.source : {};
+  const used = /* @__PURE__ */ new Set();
+  const usedMirrors = /* @__PURE__ */ new Set();
+  const windows = {};
+  for (const [key, v] of Object.entries(isRecord(n.windows) ? n.windows : {})) {
+    if (isRecord(v)) {
+      windows[key] = {
+        setId: text(v.setId).trim(),
+        actualId: text(v.actualId).trim(),
+        shade: v.shade === null || v.shade === void 0 || v.shade === "" ? null : number(v.shade, 0),
+        enabled: v.enabled !== false
+      };
+    }
+  }
+  const end = n.endAction === "open" || n.endAction === "none" ? n.endAction : "restore";
+  return {
+    source: {
+      kind: source.kind === "own" ? "own" : "home3d",
+      instance: text(source.instance),
+      project: text(source.project),
+      plan: text(source.plan)
+    },
+    ownPlan: (0, import_own_plan.readOwnPlan)(n.ownPlan),
+    zones: (Array.isArray(n.zones) ? n.zones : []).map((z) => readZone(z, used)).filter((z) => z !== null),
+    windows,
+    shadePosition: number(n.shadePosition, d.shadePosition),
+    openPosition: number(n.openPosition, d.openPosition),
+    delayOn: number(n.delayOn, d.delayOn, 0, 1440),
+    delayOff: number(n.delayOff, d.delayOff, 0, 1440),
+    endAction: end,
+    minElevation: number(n.minElevation, d.minElevation, 0, 90),
+    sensors: (Array.isArray(n.sensors) ? n.sensors : []).filter(isRecord).map((s) => ({
+      id: text(s.id).trim(),
+      name: text(s.name),
+      on: number(s.on, 0),
+      off: number(s.off, number(s.on, 0)),
+      windows: keys(s.windows),
+      enabled: s.enabled !== false
+    })).filter((s) => s.id),
+    mirrors: keys(n.mirrors),
+    ownMirrors: (Array.isArray(n.ownMirrors) ? n.ownMirrors : []).map((m) => readMirror(m, usedMirrors)).filter((m) => m !== null),
+    interval: number(n.interval, d.interval, 10, 3600),
+    grid: number(n.grid, d.grid, 1, 100),
+    doorsOpen: n.doorsOpen !== false,
+    atticCeiling: n.atticCeiling !== false,
+    solidRailing: n.solidRailing === true,
+    roofThickness: number(n.roofThickness, d.roofThickness, 0, 200)
+  };
+}
+// Annotate the CommonJS export names for ESM import in node:
+0 && (module.exports = {
+  DEFAULT_SETTINGS,
+  readMirror,
+  readSettings,
+  readZone,
+  safeId
+});
+//# sourceMappingURL=settings.js.map

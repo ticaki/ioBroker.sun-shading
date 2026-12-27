@@ -1,0 +1,142 @@
+{
+    "common": {
+        "name": "sun-shading",
+        "version": "0.0.1",
+        "news": {
+            "0.0.1": {
+                "en": "initial release",
+                "de": "Erstveröffentlichung",
+                "ru": "Начальная версия",
+                "pt": "lançamento inicial",
+                "nl": "Eerste uitgave",
+                "fr": "Première version",
+                "it": "Versione iniziale",
+                "es": "Versión inicial",
+                "pl": "Pierwsze wydanie",
+                "uk": "Початкова версія",
+                "zh-cn": "首次出版"
+            }
+        },
+        "titleLang": {
+            "en": "Sun shading",
+            "de": "Sonnenschutz",
+            "ru": "Защита от солнца",
+            "pt": "Proteção solar",
+            "nl": "Zonwering",
+            "fr": "Protection solaire",
+            "it": "Protezione solare",
+            "es": "Protección solar",
+            "pl": "Ochrona przeciwsłoneczna",
+            "uk": "Захист від сонця",
+            "zh-cn": "遮阳"
+        },
+        "desc": {
+            "en": "Moves shutters into sun protection when the sun shines through a window into a defined area of the home3d floor plan",
+            "de": "Fährt Rollläden in den Sonnenschutz, wenn die Sonne durch ein Fenster in einen festgelegten Bereich des home3d-Grundrisses scheint",
+            "ru": "Переводит рольставни в положение защиты от солнца, когда солнце светит через окно в заданную область плана home3d",
+            "pt": "Coloca os estores em proteção solar quando o sol entra por uma janela numa área definida da planta do home3d",
+            "nl": "Zet rolluiken in de zonweringsstand als de zon door een raam in een vastgelegd gebied van de home3d-plattegrond schijnt",
+            "fr": "Met les volets roulants en protection solaire lorsque le soleil entre par une fenêtre dans une zone définie du plan home3d",
+            "it": "Porta le tapparelle in protezione solare quando il sole entra da una finestra in un'area definita della planimetria di home3d",
+            "es": "Pone las persianas en protección solar cuando el sol entra por una ventana en una zona definida del plano de home3d",
+            "pl": "Ustawia rolety w pozycji ochrony przeciwsłonecznej, gdy słońce świeci przez okno na określony obszar planu home3d",
+            "uk": "Переводить ролети в положення захисту від сонця, коли сонце світить крізь вікно у визначену область плану home3d",
+            "zh-cn": "当阳光透过窗户照进 home3d 平面图中定义的区域时，将卷帘移动到遮阳位置"
+        },
+        "authors": [
+            "ticaki <github@renopoint.de>"
+        ],
+        "keywords": [
+            "shutter",
+            "blinds",
+            "sun protection",
+            "shading",
+            "home3d"
+        ],
+        "licenseInformation": {
+            "license": "MIT",
+            "type": "free"
+        },
+        "platform": "Javascript/Node.js",
+        "icon": "sun-shading.png",
+        "enabled": true,
+        "extIcon": "https://raw.githubusercontent.com/ticaki/ioBroker.sun-shading/main/admin/sun-shading.png",
+        "readme": "https://github.com/ticaki/ioBroker.sun-shading/blob/main/README.md",
+        "loglevel": "info",
+        "mode": "daemon",
+        "type": "climate-control",
+        "tier": 3,
+        "compact": true,
+        "connectionType": "local",
+        "dataSource": "poll",
+        "adminUI": {
+            "config": "json"
+        },
+        "dependencies": [
+            {
+                "js-controller": ">=6.0.11"
+            }
+        ],
+        "globalDependencies": [
+            {
+                "admin": ">=7.6.20"
+            }
+        ]
+    },
+    "native": {
+        "source": {
+            "kind": "home3d",
+            "instance": "",
+            "project": "",
+            "plan": ""
+        },
+        "zones": [],
+        "windows": {},
+        "sensors": [],
+        "mirrors": [],
+        "shadePosition": 20,
+        "openPosition": 100,
+        "delayOn": 2,
+        "delayOff": 15,
+        "endAction": "restore",
+        "minElevation": 3,
+        "interval": 60,
+        "grid": 5,
+        "doorsOpen": true,
+        "atticCeiling": true,
+        "solidRailing": false,
+        "roofThickness": 25,
+        "ownMirrors": [],
+        "ownPlan": {
+            "north": 0,
+            "height": 2.5,
+            "walls": [],
+            "windows": [],
+            "slabs": []
+        }
+    },
+    "objects": [],
+    "instanceObjects": [
+        {
+            "_id": "info",
+            "type": "channel",
+            "common": {
+                "name": "Information"
+            },
+            "native": {}
+        },
+        {
+            "_id": "info.connection",
+            "type": "state",
+            "common": {
+                "role": "indicator.connected",
+                "name": "Device or service connected",
+                "type": "boolean",
+                "read": true,
+                "write": false,
+                "def": false
+            },
+            "native": {}
+        }
+    ]
+}

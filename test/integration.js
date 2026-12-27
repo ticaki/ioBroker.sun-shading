@@ -1,0 +1,164 @@
+/**
+ * The adapter in a real js-controller: it reads a made-up plan of home3d, follows the sun and moves a blind.
+ * No connection to anything real.
+ *
+ * Run: npm run build && npm run test:integration
+ */
+const path = require('path');
+const { expect } = require('chai');
+const { tests } = require('@iobroker/testing');
+
+const NS = 'sun-shading.0';
+const BLIND = 'test.0.blind';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/** Plan in the format of home3d: one room with a window to the south, north is up */
+const PLAN = {
+    version: 2,
+    plans: {
+        main: {
+            id: 'main',
+            name: 'Test',
+            building: {
+                version: 1,
+                settings: { wall_exterior: 0.3, wall_interior: 0.1, north: 0, roof: { type: 'none' } },
+                floors: [
+                    {
+                        id: 'eg',
+                        name: 'EG',
+                        elevation: 0,
+                        height: 2.5,
+                        rooms: [{ id: 'a', name: 'Room', points: [[0, 0], [4, 0], [4, 4], [0, 4]] }],
+                        openings: [
+                            { id: 'w1', room_id: 'a', edge: 2, offset: 2, width: 1, type: 'window', sill: 1, height: 1 },
+                        ],
+                        furniture: [],
+                        outdoor: [],
+                    },
+                ],
+            },
+        },
+    },
+};
+
+/** A desk behind the window: it lies in the sun while the sun stands in the south about 30° high */
+const DESK = { id: 'desk', name: 'Desk', floor: 'eg', x: 2, z: 3, w: 1, d: 0.6, rotation: 0, bottom: 0, top: 0.75 };
+
+/** A place on earth where the sun stands in the south, 30° high, right now */
+function placeWithSunInTheSouth() {
+    const { sunPosition } = require('../build/lib/sun');
+    const now = Date.now();
+    let best = { score: Infinity, latitude: 0, longitude: 0 };
+    for (let latitude = -60; latitude <= 80; latitude += 0.5) {
+        for (let longitude = -180; longitude < 180; longitude += 0.5) {
+            const sun = sunPosition(now, latitude, longitude);
+            const score = Math.abs(sun.azimuth - 180) + Math.abs(sun.elevation - 30);
+            if (score < best.score) {
+                best = { score, latitude, longitude };
+            }
+        }
+    }
+    return best;
+}
+
+const value = async (harness, id) => (await harness.states.getStateAsync(id))?.val;
+
+async function until(what, check, timeout = 20000) {
+    const end = Date.now() + timeout;
+    while (Date.now() < end) {
+        if (await check()) {
+            return;
+        }
+        await sleep(250);
+    }
+    throw new Error(`timeout: ${what}`);
+}
+
+/** The house under a sun in the south, a blind that is open, and the adapter started with these settings */
+async function start(harness, native) {
+    const db = harness.objects;
+    const place = placeWithSunInTheSouth();
+    expect(place.score).to.be.lessThan(2);
+    const system = await db.getObjectAsync('system.config');
+    system.common.latitude = place.latitude;
+    system.common.longitude = place.longitude;
+    await db.setObjectAsync('system.config', system);
+
+    await db.setObjectAsync('system.adapter.home3d.0', { type: 'instance', common: { name: 'home3d' }, native: {} });
+    await db.setObjectAsync('home3d.0', { type: 'meta', common: { name: '', type: 'meta.user' }, native: {} });
+    await db.writeFileAsync('home3d.0', 'default/data.json', JSON.stringify(PLAN));
+    await db.setObjectAsync(BLIND, {
+        type: 'state',
+        common: { name: 'Blind', type: 'number', role: 'level.blind', read: true, write: true },
+        native: {},
+    });
+    await harness.states.setStateAsync(BLIND, { val: 100, ack: true });
+
+    await harness.changeAdapterConfig('sun-shading', {
+        native: {
+            source: { kind: 'home3d', instance: 'home3d.0', project: 'default', plan: 'main' },
+            zones: [DESK],
+            windows: {},
+            shadePosition: 20,
+            openPosition: 100,
+            delayOn: 0,
+            delayOff: 0,
+            minElevation: 0,
+            interval: 10,
+            ...native,
+        },
+    });
+    await harness.startAdapterAndWait();
+}
+
+tests.integration(path.join(__dirname, '..'), {
+    defineAdditionalTests({ suite }) {
+        suite('a zone in the sun, a window with a blind', getHarness => {
+            it('moves the blind into sun protection and back', async function () {
+                this.timeout(90000);
+                const harness = getHarness();
+                await start(harness, { windows: { 'eg/w1': { setId: BLIND, actualId: '', shade: null, enabled: true } } });
+
+                await until('the blind goes into sun protection', async () => (await value(harness, BLIND)) === 20);
+                expect(await value(harness, `${NS}.info.connection`)).to.equal(true);
+                expect(await value(harness, `${NS}.zones.desk.sunlit`)).to.equal(true);
+                expect(JSON.parse(await value(harness, `${NS}.zones.desk.windows`))).to.deep.equal(['eg/w1']);
+                expect(await value(harness, `${NS}.zones.desk.share`)).to.be.greaterThan(0);
+                expect(await value(harness, `${NS}.windows.eg_w1.sunlit`)).to.equal(true);
+                expect(await value(harness, `${NS}.windows.eg_w1.shading`)).to.equal(true);
+                expect(await value(harness, `${NS}.windows.eg_w1.position`)).to.equal(20);
+                expect(await value(harness, `${NS}.sun.elevation`)).to.be.closeTo(30, 3);
+
+                // switched off: the blind goes back to where it stood
+                await harness.states.setStateAsync(`${NS}.enabled`, { val: false, ack: false });
+                await until('the blind goes back', async () => (await value(harness, BLIND)) === 100);
+                expect(await value(harness, `${NS}.windows.eg_w1.shading`)).to.equal(false);
+                expect(await value(harness, `${NS}.windows.eg_w1.position`)).to.equal(100);
+            });
+        });
+
+        suite('a zone in the sun, a window without a blind', getHarness => {
+            it('shows in its own states what it would do', async function () {
+                this.timeout(90000);
+                const harness = getHarness();
+                await start(harness, { shadePosition: 35 });
+
+                const shading = `${NS}.windows.eg_w1.shading`;
+                const position = `${NS}.windows.eg_w1.position`;
+                await until('the window counts as shaded', async () => (await value(harness, shading)) === true);
+                expect(await value(harness, position)).to.equal(35);
+                expect(await value(harness, `${NS}.windows.eg_w1.share`)).to.be.greaterThan(0);
+                expect(await value(harness, `${NS}.windows.eg_w1.demand`)).to.equal(100);
+                // no blind was moved
+                expect(await value(harness, BLIND)).to.equal(100);
+
+                await harness.states.setStateAsync(`${NS}.enabled`, { val: false, ack: false });
+                await until('the window counts as open again', async () => (await value(harness, position)) === 100);
+                expect(await value(harness, shading)).to.equal(false);
+                // switched off: nothing is wanted, though the sun still lies on the zone
+                expect(await value(harness, `${NS}.windows.eg_w1.demand`)).to.equal(0);
+                expect(await value(harness, `${NS}.windows.eg_w1.share`)).to.be.greaterThan(0);
+            });
+        });
+    },
+});

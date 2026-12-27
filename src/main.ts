@@ -1,0 +1,527 @@
+/*
+ * Created with @iobroker/create-adapter v2.5.0
+ */
+
+// The adapter-core module gives you access to the core ioBroker functions
+// you need to create an adapter
+import * as utils from '@iobroker/adapter-core';
+import 'source-map-support/register';
+import { IDLE, readMemory, sensorAgrees, shutterStep, type ShutterMemory, type ShutterRules } from './lib/control';
+import { buildOwnScene } from './lib/own-plan';
+import { PlanError, readBuilding } from './lib/plan-read';
+import { trackedMirrors } from './lib/mirrors';
+import { buildScene, type Scene, type SceneMirror } from './lib/scene';
+import { readSettings, safeId, type Settings } from './lib/settings';
+import { sunPosition, sunVector } from './lib/sun';
+import { zoneLight, zonePoints, zoneWindows, type ZonePoint } from './lib/zones';
+
+/** Name of the project file of home3d inside the folder of a project. */
+const HOME3D_FILE = 'data.json';
+/** Read the plan again after this time if it could not be read (ms). */
+const PLAN_RETRY = 5 * 60_000;
+/** A blind this close to a position counts as being there. */
+const TOLERANCE = 2;
+/** A blind needs at most this long to get where it was sent (ms). */
+const SETTLE = 3 * 60_000;
+
+type Shutter = {
+    /** what it is remembered under: the state its position is written to, or "virtual:<window>" without one */
+    id: string;
+    /** state the position is written to; empty = nothing is moved, the adapter only shows what it would do */
+    setId: string;
+    /** state the position is read from; empty = not known */
+    actualId: string;
+    /** keys of the windows it hangs in front of */
+    windows: string[];
+    shade: number;
+};
+
+class SunShading extends utils.Adapter {
+    private settings: Settings = readSettings({});
+    private scene: Scene | undefined;
+    private points = new Map<string, ZonePoint[]>();
+    private shutters: Shutter[] = [];
+    private memory: Record<string, ShutterMemory> = {};
+    private memoryStored = '';
+    private place: { latitude: number; longitude: number } | undefined;
+    private enabled = true;
+    /** per sensor (its place in the settings): whether it agrees to shading */
+    private agrees = new Map<number, boolean>();
+    private mirrors: SceneMirror[] = [];
+    private values = new Map<string, number>();
+    private timer: ioBroker.Interval | undefined;
+    private retry: ioBroker.Timeout | undefined;
+    private watched: { instance: string; file: string } | undefined;
+    private busy = false;
+    private unloaded = false;
+
+    public constructor(options: Partial<utils.AdapterOptions> = {}) {
+        super({
+            ...options,
+            name: 'sun-shading',
+        });
+        this.on('ready', this.onReady.bind(this));
+        this.on('stateChange', this.onStateChange.bind(this));
+        this.on('fileChange', this.onFileChange.bind(this));
+        this.on('unload', this.onUnload.bind(this));
+    }
+
+    /**
+     * Is called when databases are connected and adapter received configuration.
+     */
+    private async onReady(): Promise<void> {
+        await this.setState('info.connection', false, true);
+        this.settings = readSettings(this.config);
+
+        const system = await this.getForeignObjectAsync('system.config');
+        const place = [system?.common?.latitude, system?.common?.longitude].map(v =>
+            v === undefined || v === null || (v as unknown) === '' ? NaN : Number(v),
+        );
+        if (place.every(v => Number.isFinite(v))) {
+            this.place = { latitude: place[0], longitude: place[1] };
+        } else {
+            this.log.error('The position of the house is missing: set latitude and longitude in the system settings.');
+        }
+
+        await this.createObjects();
+        this.enabled = (await this.getStateAsync('enabled'))?.val !== false;
+        try {
+            const stored = JSON.parse(String((await this.getStateAsync('info.shutters'))?.val || '{}'));
+            for (const [id, m] of Object.entries(stored ?? {})) {
+                this.memory[id] = readMemory(m);
+            }
+        } catch {
+            // nothing remembered
+        }
+
+        const read = new Set<string>();
+        for (const w of Object.values(this.settings.windows)) {
+            if (w.setId && w.enabled) {
+                read.add(w.actualId || w.setId);
+            }
+        }
+        for (const sensor of this.settings.sensors) {
+            if (sensor.enabled) {
+                read.add(sensor.id);
+            }
+        }
+        for (const id of read) {
+            const state = await this.getForeignStateAsync(id).catch(() => undefined);
+            this.takeValue(id, state?.val);
+            await this.subscribeForeignStatesAsync(id);
+        }
+        await this.subscribeStatesAsync('enabled');
+
+        const { kind, instance, project } = this.settings.source;
+        if (kind === 'home3d') {
+            if (!instance || !project) {
+                this.log.warn('No plan of home3d is chosen yet: open the settings of this instance and choose one.');
+                return;
+            }
+            this.watched = { instance, file: `${project}/${HOME3D_FILE}` };
+            await this.subscribeForeignFiles(instance, this.watched.file).catch(e =>
+                this.log.debug(`Watching the plan of home3d failed: ${e}`),
+            );
+        } else if (!this.settings.ownPlan.walls.length && !this.settings.ownPlan.slabs.length) {
+            this.log.warn('The plan is empty yet: open the settings of this instance and draw the walls.');
+        }
+        await this.loadPlan();
+        this.timer = this.setInterval(() => void this.look(), this.settings.interval * 1000);
+        await this.look();
+    }
+
+    /** The states of the zones and windows as they are configured; those of removed ones are deleted. */
+    private async createObjects(): Promise<void> {
+        const wanted = new Set<string>();
+        const add = async (id: string, obj: ioBroker.SettableObject): Promise<void> => {
+            wanted.add(`${this.namespace}.${id}`);
+            await this.extendObject(id, obj);
+        };
+        const state = (
+            name: string,
+            type: 'boolean' | 'number' | 'string',
+            role: string,
+            extra: Partial<ioBroker.StateCommon> = {},
+        ): ioBroker.SettableObject => ({
+            type: 'state',
+            common: { name, type, role, read: true, write: false, ...extra },
+            native: {},
+        });
+        await add(
+            'enabled',
+            state('Sun protection switched on', 'boolean', 'switch.enable', { write: true, def: true }),
+        );
+        await add('info.shutters', state('What the adapter remembers of the blinds', 'string', 'json'));
+        await add('sun', { type: 'channel', common: { name: 'Sun' }, native: {} });
+        await add('sun.azimuth', state('Direction of the sun', 'number', 'value.sun.azimuth', { unit: '°' }));
+        await add('sun.elevation', state('Height of the sun', 'number', 'value.sun.elevation', { unit: '°' }));
+        await add('zones', { type: 'folder', common: { name: 'Zones' }, native: {} });
+        for (const zone of this.settings.zones) {
+            const id = `zones.${zone.id}`;
+            await add(id, { type: 'channel', common: { name: zone.name }, native: {} });
+            await add(`${id}.sunlit`, state('The sun lies on it through a window', 'boolean', 'indicator'));
+            await add(`${id}.share`, state('Share of its sunward faces in the sun', 'number', 'value', { unit: '%' }));
+            await add(`${id}.windows`, state('Windows the sun comes through', 'string', 'json'));
+        }
+        await add('windows', { type: 'folder', common: { name: 'Windows' }, native: {} });
+        const existing = await this.getAdapterObjectsAsync();
+        for (const id of Object.keys(existing)) {
+            const own = id.slice(this.namespace.length + 1);
+            if (own.startsWith('zones.') && !wanted.has(id)) {
+                await this.delObjectAsync(own);
+            }
+        }
+    }
+
+    /**
+     * The blinds of the windows of the plan. Windows that write to the same state share one blind; a window without
+     * a state has one of its own that exists only in the states of the adapter.
+     *
+     * @param scene the house
+     */
+    private async buildShutters(scene: Scene): Promise<void> {
+        const byId = new Map<string, Shutter>();
+        const wanted = new Set<string>();
+        for (const window of scene.windows) {
+            const w = this.settings.windows[window.key];
+            if (w && !w.enabled) {
+                continue;
+            }
+            const id = w?.setId || `virtual:${window.key}`;
+            const shutter = byId.get(id) ?? {
+                id,
+                setId: w?.setId ?? '',
+                actualId: w?.setId ? w.actualId || w.setId : '',
+                windows: [],
+                shade: w?.shade ?? this.settings.shadePosition,
+            };
+            shutter.windows.push(window.key);
+            byId.set(id, shutter);
+
+            const own = `windows.${safeId(window.key)}`;
+            const name = [window.roomName, window.name].filter(Boolean).join(': ');
+            const state = (
+                text: string,
+                type: 'boolean' | 'number',
+                role: string,
+                def: boolean | number,
+            ): ioBroker.SettableObject => ({
+                type: 'state',
+                common: { name: text, type, role, read: true, write: false, def },
+                native: {},
+            });
+            for (const [sub, obj] of [
+                ['', { type: 'channel', common: { name }, native: { window: window.key } }],
+                ['.sunlit', state('The sun reaches a zone through this window', 'boolean', 'indicator', false)],
+                [
+                    '.share',
+                    {
+                        type: 'state',
+                        common: {
+                            name: 'Share of a zone that lies in the sun through this window',
+                            type: 'number',
+                            role: 'value',
+                            unit: '%',
+                            read: true,
+                            write: false,
+                            def: 0,
+                        },
+                        native: {},
+                    },
+                ],
+                [
+                    '.demand',
+                    {
+                        type: 'state',
+                        common: {
+                            name: 'Sun protection is wanted: 100 while the sun reaches a zone and the sensors agree, else 0',
+                            type: 'number',
+                            role: 'value',
+                            unit: '%',
+                            read: true,
+                            write: false,
+                            def: 0,
+                        },
+                        native: {},
+                    },
+                ],
+                ['.shading', state('Its blind is, or would be, in sun protection', 'boolean', 'indicator', false)],
+                [
+                    '.position',
+                    state(
+                        'Position the adapter wants its blind at',
+                        'number',
+                        'level.blind',
+                        this.settings.openPosition,
+                    ),
+                ],
+            ] as [string, ioBroker.SettableObject][]) {
+                wanted.add(`${this.namespace}.${own}${sub}`);
+                await this.extendObject(`${own}${sub}`, obj);
+            }
+            if (!(await this.getStateAsync(`${own}.position`))) {
+                await this.setState(`${own}.position`, this.settings.openPosition, true);
+            }
+        }
+        for (const key of Object.keys(this.settings.windows)) {
+            if (this.settings.windows[key].setId && !scene.windows.some(w => w.key === key)) {
+                this.log.warn(`Window ${key} has a blind in the settings, but is not in the plan any more.`);
+            }
+        }
+        for (const id of Object.keys(await this.getAdapterObjectsAsync())) {
+            const own = id.slice(this.namespace.length + 1);
+            if (own.startsWith('windows.') && !wanted.has(id)) {
+                await this.delObjectAsync(own);
+            }
+        }
+        this.shutters = [...byId.values()];
+        for (const id of Object.keys(this.memory)) {
+            if (!byId.has(id)) {
+                delete this.memory[id];
+            }
+        }
+    }
+
+    private async loadPlan(): Promise<void> {
+        this.clearTimeout(this.retry);
+        this.retry = undefined;
+        const { kind, instance, project, plan } = this.settings.source;
+        const file = `${project}/${HOME3D_FILE}`;
+        const options = {
+            roofThickness: this.settings.roofThickness / 100,
+            atticCeiling: this.settings.atticCeiling,
+            solidRailing: this.settings.solidRailing,
+        };
+        try {
+            let scene: Scene;
+            if (kind === 'own') {
+                scene = buildOwnScene(this.settings.ownPlan, options);
+            } else {
+                if (!(await this.fileExistsAsync(instance, file))) {
+                    throw new PlanError(`${instance} has no file ${file}`);
+                }
+                const text = (await this.readFileAsync(instance, file))?.file?.toString() ?? '';
+                scene = buildScene(readBuilding(JSON.parse(text), plan), options);
+            }
+            for (const warning of scene.warnings) {
+                this.log.warn(`Plan of home3d: ${warning}`);
+            }
+            this.points.clear();
+            for (const zone of this.settings.zones) {
+                const floor = scene.floors.find(f => f.id === zone.floor);
+                if (!floor) {
+                    this.log.warn(`Zone ${zone.name}: its floor "${zone.floor}" is not in the plan, it is left out.`);
+                    continue;
+                }
+                this.points.set(zone.id, zonePoints(zone, floor.elevation, this.settings.grid / 100));
+            }
+            await this.buildShutters(scene);
+            this.mirrors = trackedMirrors(scene, this.settings);
+            for (const key of this.settings.mirrors) {
+                if (!scene.mirrors.some(m => m.key === key)) {
+                    this.log.warn(`Mirror ${key} is chosen in the settings, but is not in the plan any more.`);
+                }
+            }
+            this.scene = scene;
+            this.log.info(
+                `Plan of ${kind === 'own' ? 'the settings' : `${instance}/${project}`} read: ${scene.floors.length} floors, ${scene.windows.length} windows, ${this.points.size} zones, ${this.mirrors.length} mirrors.`,
+            );
+            await this.setState('info.connection', true, true);
+        } catch (e: any) {
+            // the last plan that could be read stays in use
+            this.log.warn(`The plan cannot be read: ${e?.message || e}`);
+            if (!this.scene) {
+                await this.setState('info.connection', false, true);
+            }
+            if (!this.unloaded) {
+                this.retry = this.setTimeout(() => void this.loadPlan(), PLAN_RETRY);
+            }
+        }
+    }
+
+    /**
+     * A value another state reports: a position of a blind, the brightness or the temperature.
+     *
+     * @param id id of the state
+     * @param val its value
+     */
+    private takeValue(id: string, val: ioBroker.StateValue | undefined): void {
+        const n = typeof val === 'boolean' ? Number(val) : typeof val === 'string' && val.trim() ? Number(val) : val;
+        if (typeof n === 'number' && Number.isFinite(n)) {
+            this.values.set(id, n);
+        } else {
+            this.values.delete(id);
+        }
+        this.settings.sensors.forEach((sensor, index) => {
+            if (sensor.id === id && sensor.enabled) {
+                // a sensor that has said nothing yet does not hold the blinds back
+                this.agrees.set(
+                    index,
+                    sensorAgrees(this.agrees.get(index) ?? true, this.values.get(id), sensor.on, sensor.off),
+                );
+            }
+        });
+    }
+
+    /** One look at the sun: where it lies, which windows it comes through, and what the blinds do. */
+    private async look(): Promise<void> {
+        if (this.busy || this.unloaded || !this.scene || !this.place) {
+            return;
+        }
+        this.busy = true;
+        try {
+            const now = Date.now();
+            const settings = this.settings;
+            const sun = sunPosition(now, this.place.latitude, this.place.longitude);
+            await this.setStateChangedAsync('sun.azimuth', Math.round(sun.azimuth * 10) / 10, true);
+            await this.setStateChangedAsync('sun.elevation', Math.round(sun.elevation * 10) / 10, true);
+
+            const toSun = sunVector(sun, this.scene.north);
+            const up = sun.elevation >= settings.minElevation;
+            const needed = new Set<string>();
+            // per window: the largest share of a zone that lies in the sun through it
+            const shares = new Map<string, number>();
+            for (const zone of settings.zones) {
+                const points = this.points.get(zone.id);
+                if (!points) {
+                    continue;
+                }
+                const light =
+                    up && zone.enabled
+                        ? zoneLight(this.scene, points, toSun, { doorsOpen: settings.doorsOpen, mirrors: this.mirrors })
+                        : { facing: 0, lit: 0, byWindow: {}, open: 0 };
+                const windows = zoneWindows(zone, light);
+                for (const [key, count] of Object.entries(light.byWindow)) {
+                    if (!zone.windows.length || zone.windows.includes(key)) {
+                        shares.set(key, Math.max(shares.get(key) ?? 0, (count / light.facing) * 100));
+                    }
+                }
+                for (const key of windows) {
+                    needed.add(key);
+                }
+                const id = `zones.${zone.id}`;
+                await this.setStateChangedAsync(`${id}.sunlit`, windows.length > 0, true);
+                await this.setStateChangedAsync(
+                    `${id}.share`,
+                    light.facing ? Math.round((light.lit / light.facing) * 100) : 0,
+                    true,
+                );
+                await this.setStateChangedAsync(`${id}.windows`, JSON.stringify(windows), true);
+            }
+
+            for (const shutter of this.shutters) {
+                const sunlit = shutter.windows.some(key => needed.has(key));
+                // a sensor decides for all windows, or for those it is set for
+                const sensors = settings.sensors.every(
+                    (s, index) =>
+                        !s.enabled ||
+                        (s.windows.length > 0 && !shutter.windows.some(key => s.windows.includes(key))) ||
+                        (this.agrees.get(index) ?? true),
+                );
+                const wanted = this.enabled && up && sensors;
+                const rules: ShutterRules = {
+                    shade: shutter.shade,
+                    open: settings.openPosition,
+                    delayOn: settings.delayOn * 60_000,
+                    delayOff: settings.delayOff * 60_000,
+                    endAction: settings.endAction,
+                    tolerance: TOLERANCE,
+                    settle: SETTLE,
+                };
+                const before = this.memory[shutter.id] ?? IDLE;
+                const step = shutterStep(before, rules, {
+                    now,
+                    need: wanted && sunlit,
+                    position: shutter.actualId ? this.values.get(shutter.actualId) : undefined,
+                });
+                this.memory[shutter.id] = step.memory;
+                if (step.set !== undefined) {
+                    const what = step.memory.phase === 'shading' ? 'sun protection' : 'sun is gone';
+                    if (shutter.setId) {
+                        this.log.info(`${shutter.setId}: ${what}, position ${step.set}`);
+                        await this.setForeignStateAsync(shutter.setId, step.set, false);
+                    } else {
+                        this.log.debug(`${shutter.windows.join(', ')}: ${what}, position ${step.set}`);
+                    }
+                } else if (before.phase !== step.memory.phase) {
+                    this.log.debug(`${shutter.id}: ${before.phase} -> ${step.memory.phase}`);
+                }
+                const shading = step.memory.phase === 'shading' || step.memory.phase === 'waitOff';
+                for (const key of shutter.windows) {
+                    const id = `windows.${safeId(key)}`;
+                    await this.setStateChangedAsync(`${id}.sunlit`, needed.has(key), true);
+                    await this.setStateChangedAsync(`${id}.share`, Math.round((shares.get(key) ?? 0) * 10) / 10, true);
+                    // for a shutter control adapter: what is wanted now, without the waiting times, which are its job
+                    await this.setStateChangedAsync(`${id}.demand`, wanted && needed.has(key) ? 100 : 0, true);
+                    await this.setStateChangedAsync(`${id}.shading`, shading, true);
+                    if (step.set !== undefined) {
+                        await this.setStateChangedAsync(`${id}.position`, step.set, true);
+                    }
+                }
+            }
+            const text = JSON.stringify(this.memory);
+            if (text !== this.memoryStored) {
+                this.memoryStored = text;
+                await this.setState('info.shutters', text, true);
+            }
+        } catch (e: any) {
+            this.log.error(`Looking at the sun failed: ${e?.stack || e}`);
+        } finally {
+            this.busy = false;
+        }
+    }
+
+    /**
+     * Is called when adapter shuts down - callback has to be called under any circumstances!
+     *
+     * @param callback has to be called when everything is cleaned up
+     */
+    private onUnload(callback: () => void): void {
+        try {
+            this.unloaded = true;
+            this.clearInterval(this.timer);
+            this.clearTimeout(this.retry);
+            callback();
+        } catch {
+            callback();
+        }
+    }
+
+    /**
+     * Is called if a subscribed state changes
+     *
+     * @param id id of the state
+     * @param state the new state, null or undefined if it was deleted
+     */
+    private onStateChange(id: string, state: ioBroker.State | null | undefined): void {
+        if (id === `${this.namespace}.enabled`) {
+            if (state && !state.ack) {
+                this.enabled = state.val !== false;
+                void this.setState('enabled', this.enabled, true);
+                void this.look();
+            }
+            return;
+        }
+        this.takeValue(id, state?.val);
+    }
+
+    /**
+     * A file of another instance changed. Only the plan of home3d is subscribed.
+     *
+     * @param id instance
+     * @param fileName path
+     */
+    private onFileChange(id: string, fileName: string): void {
+        if (id === this.watched?.instance && fileName === this.watched.file) {
+            void this.loadPlan().then(() => this.look());
+        }
+    }
+}
+
+if (require.main !== module) {
+    // Export the constructor in compact mode
+    module.exports = (options: Partial<utils.AdapterOptions> | undefined) => new SunShading(options);
+} else {
+    // otherwise start the instance directly
+    (() => new SunShading())();
+}
