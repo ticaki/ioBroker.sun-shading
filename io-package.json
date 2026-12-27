@@ -15,19 +15,6 @@
         "pl": "wstępne wydanie",
         "uk": "первинний випуск",
         "zh-cn": "初始版本"
-      },
-      "0.0.1": {
-        "en": "initial release",
-        "de": "Erstveröffentlichung",
-        "ru": "Начальная версия",
-        "pt": "lançamento inicial",
-        "nl": "Eerste uitgave",
-        "fr": "Première version",
-        "it": "Versione iniziale",
-        "es": "Versión inicial",
-        "pl": "Pierwsze wydanie",
-        "uk": "Початкова версія",
-        "zh-cn": "首次出版"
       }
     },
     "titleLang": {
@@ -44,17 +31,17 @@
       "zh-cn": "遮阳"
     },
     "desc": {
-      "en": "Moves shutters into sun protection when the sun shines through a window into a defined area of the home3d floor plan",
-      "de": "Fährt Rollläden in den Sonnenschutz, wenn die Sonne durch ein Fenster in einen festgelegten Bereich des home3d-Grundrisses scheint",
-      "ru": "Переводит рольставни в положение защиты от солнца, когда солнце светит через окно в заданную область плана home3d",
-      "pt": "Coloca os estores em proteção solar quando o sol entra por uma janela numa área definida da planta do home3d",
-      "nl": "Zet rolluiken in de zonweringsstand als de zon door een raam in een vastgelegd gebied van de home3d-plattegrond schijnt",
-      "fr": "Met les volets roulants en protection solaire lorsque le soleil entre par une fenêtre dans une zone définie du plan home3d",
-      "it": "Porta le tapparelle in protezione solare quando il sole entra da una finestra in un'area definita della planimetria di home3d",
-      "es": "Pone las persianas en protección solar cuando el sol entra por una ventana en una zona definida del plano de home3d",
-      "pl": "Ustawia rolety w pozycji ochrony przeciwsłonecznej, gdy słońce świeci przez okno na określony obszar planu home3d",
-      "uk": "Переводить ролети в положення захисту від сонця, коли сонце світить крізь вікно у визначену область плану home3d",
-      "zh-cn": "当阳光透过窗户照进 home3d 平面图中定义的区域时，将卷帘移动到遮阳位置"
+      "en": "Moves shutters into sun protection when the sun shines through a window onto a zone you defined in the home3d floor plan or in a simple plan of your own",
+      "de": "Fährt Rollläden in den Sonnenschutz, wenn die Sonne durch ein Fenster auf eine Zone scheint, die du im home3d-Grundriss oder in einem einfachen eigenen Plan festgelegt hast",
+      "ru": "Переводит рольставни в положение защиты от солнца, когда солнце светит через окно на зону, заданную в плане home3d или в простом собственном плане",
+      "pt": "Coloca os estores em proteção solar quando o sol entra por uma janela e atinge uma zona definida na planta do home3d ou numa planta simples própria",
+      "nl": "Zet rolluiken in de zonweringsstand als de zon door een raam op een zone schijnt die je in de home3d-plattegrond of in een eenvoudige eigen plattegrond hebt vastgelegd",
+      "fr": "Met les volets roulants en protection solaire lorsque le soleil entre par une fenêtre et atteint une zone définie dans le plan home3d ou dans un plan simple créé soi-même",
+      "it": "Porta le tapparelle in protezione solare quando il sole entra da una finestra e colpisce una zona definita nella planimetria di home3d o in una semplice planimetria propria",
+      "es": "Pone las persianas en protección solar cuando el sol entra por una ventana y alcanza una zona definida en el plano de home3d o en un plano sencillo propio",
+      "pl": "Ustawia rolety w pozycji ochrony przeciwsłonecznej, gdy słońce świeci przez okno na strefę określoną na planie home3d lub na prostym własnym planie",
+      "uk": "Переводить ролети в положення захисту від сонця, коли сонце світить крізь вікно на зону, визначену на плані home3d або на простому власному плані",
+      "zh-cn": "当阳光透过窗户照到您在 home3d 平面图或自己绘制的简单平面图中定义的区域时，将卷帘移动到遮阳位置"
     },
     "authors": [
       "ticaki <github@renopoint.de>"
@@ -75,6 +62,10 @@
     "enabled": true,
     "extIcon": "https://raw.githubusercontent.com/ticaki/ioBroker.sun-shading/main/admin/sun-shading.png",
     "readme": "https://github.com/ticaki/ioBroker.sun-shading/blob/main/README.md",
+    "docs": {
+      "en": "README.md",
+      "de": "docs/de/README.md"
+    },
     "loglevel": "info",
     "mode": "daemon",
     "type": "climate-control",
@@ -143,7 +134,7 @@
       "type": "state",
       "common": {
         "role": "indicator.connected",
-        "name": "Device or service connected",
+        "name": "The plan of the house is read",
         "type": "boolean",
         "read": true,
         "write": false,
