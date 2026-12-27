@@ -1,6 +1,6 @@
 {
   "name": "iobroker.sun-shading",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Sun protection for shutters, calculated from the 3D floor plan of the home3d adapter",
   "author": {
     "name": "ticaki",
