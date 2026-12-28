@@ -60,6 +60,17 @@ orange ones mark the windows that ask for sun protection.*
 - **You.** A shutter that is already further down is left alone. If somebody moves a shutter while it shades, the
   adapter keeps its hands off it until the sun was gone. The state `enabled` switches everything off.
 
+The adapter moves a shutter at two moments only: when the sun protection begins and when it ends. Everything else
+stays with you or with a shutter control, such as opening in the morning and closing in the evening. It follows
+that a shutter which is still closed when the sun protection begins and is opened afterwards is not moved into sun
+protection later on. That happens only after the sun was gone and has come back. If you open automatically in the
+morning, let that automation open no further than the position of the sun protection while
+`windows.<window>.shading` is set.
+
+Which states of other adapters the adapter uses is shown by admin in its objects tab (from admin 8.3.28 with
+js-controller 8): the states of the shutters and of the sensors name the window or the sensor under "Usage", and
+admin warns before you delete such a state. This also works while the instance is stopped.
+
 ### With a shutter control adapter (shuttercontrol)
 
 You do not need this adapter to drive your shutters. If you already use
@@ -161,6 +172,9 @@ Mastershort, Denis Haev, psychoschurik), so that the house is the one home3d dra
 ### **WORK IN PROGRESS**
 - (ticaki) The description names the plan of your own, the German manual is linked for ioBroker, and the state info.connection says what it means
 - (ticaki) Development: Oxlint and Oxfmt (`@iobroker/ox-config`) replace ESLint and Prettier, TypeScript 7
+- (ticaki) The manuals say that a shutter is moved only when the sun protection begins and when it ends
+- (ticaki) The settings say which way the positions count: 100 = open and 0 = closed as ioBroker defines it, the other way round for blinds that count so
+- (ticaki) admin 8.3.28 / js-controller 8: the objects tab shows where the adapter uses a state (the states of the blinds and the sensors), also while the instance is stopped
 
 ### 0.1.0 (2026-12-27)
 - (ticaki) initial release

@@ -30,6 +30,7 @@ var import_mirrors = require("./lib/mirrors");
 var import_scene = require("./lib/scene");
 var import_settings = require("./lib/settings");
 var import_sun = require("./lib/sun");
+var import_usages = require("./lib/usages");
 var import_zones = require("./lib/zones");
 const HOME3D_FILE = "data.json";
 const PLAN_RETRY = 5 * 6e4;
@@ -61,6 +62,7 @@ class SunShading extends utils.Adapter {
     this.on("ready", this.onReady.bind(this));
     this.on("stateChange", this.onStateChange.bind(this));
     this.on("fileChange", this.onFileChange.bind(this));
+    this.on("message", this.onMessage.bind(this));
     this.on("unload", this.onUnload.bind(this));
   }
   /**
@@ -464,6 +466,24 @@ class SunShading extends utils.Adapter {
       return;
     }
     this.takeValue(id, state?.val);
+  }
+  /**
+   * A message to the adapter. The only one it answers is `getStateUsages`: admin asks where states are used.
+   *
+   * @param obj the message
+   */
+  onMessage(obj) {
+    if (obj?.command !== "getStateUsages" || !obj.callback) {
+      return;
+    }
+    const request = typeof obj.message === "object" && obj.message || {};
+    const names = (0, import_usages.windowNames)(this.scene?.windows ?? []);
+    this.sendTo(
+      obj.from,
+      obj.command,
+      (0, import_usages.stateUsages)(this.namespace, this.config, request, names),
+      obj.callback
+    );
   }
   /**
    * A file of another instance changed. Only the plan of home3d is subscribed.

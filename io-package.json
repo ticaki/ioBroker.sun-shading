@@ -76,6 +76,10 @@
     "adminUI": {
       "config": "json"
     },
+    "supportedMessages": {
+      "stateUsages": true
+    },
+    "stateUsagesCollector": "build/usages-collector.js",
     "dependencies": [
       {
         "js-controller": ">=6.0.11"

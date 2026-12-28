@@ -54,6 +54,17 @@ einfällt; orange markiert die Fenster, die Sonnenschutz verlangen.*
   während er beschattet, lässt der Adapter die Finger davon, bis die Sonne weg war. Der State `enabled` schaltet alles
   ab.
 
+Der Adapter bewegt einen Rollladen nur in zwei Momenten: wenn der Sonnenschutz beginnt und wenn er endet. Alles
+andere bleibt deine Sache oder die einer Rollladensteuerung, etwa das Öffnen am Morgen und das Schließen am Abend.
+Daraus folgt: Ist ein Rollladen noch geschlossen, wenn der Sonnenschutz beginnt, und wird er danach geöffnet, fährt
+der Adapter ihn nicht nachträglich in den Sonnenschutz. Das geschieht erst, wenn die Sonne weg war und wiederkommt.
+Wer morgens automatisch öffnet, lässt die Automatik deshalb am besten nur bis zur Position des Sonnenschutzes
+öffnen, solange `windows.<fenster>.shading` gesetzt ist.
+
+Welche States anderer Adapter der Adapter verwendet, zeigt Admin im Objekte-Tab (ab Admin 8.3.28 mit
+js-controller 8): Bei den States der Rollläden und der Sensoren steht dort unter „Verwendung“ das Fenster oder der
+Sensor, und Admin warnt, bevor du einen solchen State löschst. Das gilt auch, wenn die Instanz gestoppt ist.
+
 ## Zusammen mit einer Rollladensteuerung (shuttercontrol)
 
 Du brauchst diesen Adapter nicht, um deine Rollläden zu fahren. Wenn du schon

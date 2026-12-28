@@ -13,6 +13,7 @@ import { trackedMirrors } from './lib/mirrors';
 import { buildScene, type Scene, type SceneMirror } from './lib/scene';
 import { readSettings, safeId, type Settings } from './lib/settings';
 import { sunPosition, sunVector } from './lib/sun';
+import { stateUsages, windowNames, type UsagesRequest } from './lib/usages';
 import { zoneLight, zonePoints, zoneWindows, type ZonePoint } from './lib/zones';
 
 /** Name of the project file of home3d inside the folder of a project. */
@@ -63,6 +64,7 @@ class SunShading extends utils.Adapter {
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
         this.on('fileChange', this.onFileChange.bind(this));
+        this.on('message', this.onMessage.bind(this));
         this.on('unload', this.onUnload.bind(this));
     }
 
@@ -503,6 +505,25 @@ class SunShading extends utils.Adapter {
             return;
         }
         this.takeValue(id, state?.val);
+    }
+
+    /**
+     * A message to the adapter. The only one it answers is `getStateUsages`: admin asks where states are used.
+     *
+     * @param obj the message
+     */
+    private onMessage(obj: ioBroker.Message): void {
+        if (obj?.command !== 'getStateUsages' || !obj.callback) {
+            return;
+        }
+        const request = (typeof obj.message === 'object' && obj.message) || {};
+        const names = windowNames(this.scene?.windows ?? []);
+        this.sendTo(
+            obj.from,
+            obj.command,
+            stateUsages(this.namespace, this.config, request as UsagesRequest, names),
+            obj.callback,
+        );
     }
 
     /**
