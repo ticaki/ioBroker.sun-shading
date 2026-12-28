@@ -182,6 +182,9 @@ Mastershort, Denis Haev, psychoschurik), so that the house is the one home3d dra
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- (ticaki) The state `position` of a window has the role `value.blind`: it is read-only, `level.blind` is for states that can be written
+
 ### 0.2.0 (2026-12-28)
 - (ticaki) Obstacles: boxes you put into the plan that let no sun through (a cupboard, a partition, a tree), shown in the plan and in 3D
 - (ticaki) The description names the plan of your own, the German manual is linked for ioBroker, and the state info.connection says what it means

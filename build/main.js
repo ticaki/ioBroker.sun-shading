@@ -233,7 +233,7 @@ class SunShading extends utils.Adapter {
           state(
             "Position the adapter wants its blind at",
             "number",
-            "level.blind",
+            "value.blind",
             this.settings.openPosition
           )
         ]
