@@ -172,6 +172,7 @@ Mastershort, Denis Haev, psychoschurik), so that the house is the one home3d dra
 ### **WORK IN PROGRESS**
 - (ticaki) The description names the plan of your own, the German manual is linked for ioBroker, and the state info.connection says what it means
 - (ticaki) Development: Oxlint and Oxfmt (`@iobroker/ox-config`) replace ESLint and Prettier, TypeScript 7
+- (ticaki) Development: the build directory is cleaned with `clean-dir` of `@iobroker/adapter-dev`, rimraf is gone
 - (ticaki) The manuals say that a shutter is moved only when the sun protection begins and when it ends
 - (ticaki) The settings say which way the positions count: 100 = open and 0 = closed as ioBroker defines it, the other way round for blinds that count so
 - (ticaki) admin 8.3.28 / js-controller 8: the objects tab shows where the adapter uses a state (the states of the blinds and the sensors), also while the instance is stopped
