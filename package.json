@@ -1,6 +1,6 @@
 {
   "name": "iobroker.sun-shading",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Sun protection for shutters, calculated by following the rays of the sun through the floor plan of home3d or a simple plan of your own",
   "author": {
     "name": "ticaki",
@@ -18,7 +18,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git@github.com:ticaki/ioBroker.sun-shading.git"
+    "url": "git+https://github.com/ticaki/ioBroker.sun-shading.git"
   },
   "engines": {
     "node": ">=22.19"
