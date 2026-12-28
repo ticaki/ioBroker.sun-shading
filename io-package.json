@@ -115,6 +115,7 @@
     "solidRailing": false,
     "roofThickness": 25,
     "ownMirrors": [],
+    "obstacles": [],
     "ownPlan": {
       "north": 0,
       "height": 2.5,

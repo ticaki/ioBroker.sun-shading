@@ -134,6 +134,19 @@ Rollladen des Fensters, durch das die Sonne kam.
   als Vorderseite zeigt.
 - Eigene Spiegel setzt du als flaches Rechteck in den Plan: Ort, Breite und Höhe, Unterkante, Drehung und Neigung.
 
+## Hindernisse
+
+Wo etwas der Sonne im Weg steht, das der Plan nicht kennt – ein Schrank, eine Trennwand, eine große Pflanze, ein Baum
+vor dem Haus –, setzt du mit dem Werkzeug „Hindernis“ einen Quader in den Plan: Rechteck aufziehen, dann Unter- und
+Oberkante über dem Boden einstellen. Die Sonne endet an einem Hindernis wie an einer Wand, auch die Sonne, die ein
+Spiegel weiterwirft. Die 3D-Ansicht zeigt es, und das Licht der Fenster endet darauf.
+
+- Ein Hindernis ist ein massiver Quader. Einen Tisch zeichnest du besser nur als seine Platte (Unterkante 0,7 m,
+  Oberkante 0,75 m) als einen Quader bis zum Boden.
+- Eine Zone in einem Hindernis liegt im Schatten. Eine Zone, die darauf liegt oder genau so groß ist wie das
+  Hindernis, nicht.
+- Ein Hindernis lässt sich abschalten, ohne es zu löschen.
+
 ## States
 
 | State | Bedeutung |
@@ -154,9 +167,10 @@ Die States eines Fensters gibt es für jedes Fenster des Plans, mit oder ohne Ro
 
 ## Was der Adapter nicht weiß
 
-- Nachbarhäuser, Bäume und das Gelände: Sie stehen nicht im Plan von home3d. Im eigenen Plan kannst du sie als Platte
-  einzeichnen.
+- Nachbarhäuser, Bäume und das Gelände: Sie stehen nicht im Plan von home3d. Was zählt, kannst du als Hindernis
+  einsetzen, im eigenen Plan auch als Platte einzeichnen.
 - Treppenlöcher: Eine Etage ist über die ganze Fläche ihrer Räume geschlossen.
-- Möbel werfen keinen Schatten; sie werden nur gezeichnet.
+- Möbel aus home3d werfen keinen Schatten; sie werden nur gezeichnet. Der Plan sagt nur, wie groß ein Möbel ist, nicht
+  welche Form es hat. Setze ein Hindernis, wo ein Möbel die Sonne von einer Zone abhält.
 - Ein Spiegel wirft die Sonne einmal weiter: Licht von einem Spiegel zum nächsten wird nicht verfolgt.
 - Ob ein Rollladen schon unten ist, ändert die Rechnung nicht: Der Adapter fragt, wohin die Sonne fallen würde.

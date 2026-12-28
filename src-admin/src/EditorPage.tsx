@@ -26,12 +26,20 @@ import {
 } from '@mui/material';
 import { FitScreen, Pause, PlayArrow, Refresh } from '@mui/icons-material';
 import { ownMirror, trackedMirrors } from '../../src/lib/mirrors';
+import { withObstacles, type Obstacle } from '../../src/lib/obstacles';
 import { buildOwnScene, OWN_FLOOR, readOwnPlan, type OwnPlan } from '../../src/lib/own-plan';
 import type { Scene, SceneOptions } from '../../src/lib/scene';
-import { readMirror, readZone, type MirrorSetting, type PlanSource, type Settings } from '../../src/lib/settings';
+import {
+    readMirror,
+    readObstacle,
+    readZone,
+    type MirrorSetting,
+    type PlanSource,
+    type Settings,
+} from '../../src/lib/settings';
 import { sunPosition, sunVector } from '../../src/lib/sun';
 import type { Zone } from '../../src/lib/zones';
-import { MirrorForm, OwnWindowForm, SlabForm, WallForm } from './ItemForms';
+import { MirrorForm, ObstacleForm, OwnWindowForm, SlabForm, WallForm } from './ItemForms';
 import { computeLight, computePatches, type Patches, type ZoneResult } from './light';
 import { COLORS, formatNumber, type Selection, type Tool, type Translate } from './look';
 import NumberInput from './NumberInput';
@@ -68,6 +76,7 @@ export interface EditorPageProps {
     /** keys of the mirrors of home3d that are followed */
     onMirrors: (keys: string[]) => void;
     onOwnMirrors: (mirrors: MirrorSetting[]) => void;
+    onObstacles: (obstacles: Obstacle[]) => void;
     onOwnPlan: (plan: OwnPlan) => void;
 }
 
@@ -88,6 +97,8 @@ const VIEW_HEIGHT = 460;
 const PLAY_STEP = 5;
 /** What a new mirror starts with (m). */
 const NEW_MIRROR = { w: 0.8, h: 1.4, bottom: 0.4 };
+/** How high a new obstacle is (m). */
+const NEW_OBSTACLE = { bottom: 0, top: 1 };
 
 const EMPTY: Record<string, ZoneResult> = {};
 
@@ -129,7 +140,7 @@ function Choice(props: {
 /** The plan with the zones in 2D and 3D, the sun over it, and what it does on every zone. */
 export default function EditorPage(props: EditorPageProps): React.JSX.Element {
     const { t, lang, settings } = props;
-    const { source, zones: stored, ownMirrors: storedMirrors } = settings;
+    const { source, zones: stored, ownMirrors: storedMirrors, obstacles: storedObstacles } = settings;
     const own = source.kind === 'own';
 
     const [floor, setFloor] = React.useState('');
@@ -138,6 +149,7 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
     // what is being dragged, until the mouse lets go
     const [draggedZone, setDraggedZone] = React.useState<Zone>();
     const [draggedMirror, setDraggedMirror] = React.useState<MirrorSetting>();
+    const [draggedObstacle, setDraggedObstacle] = React.useState<Obstacle>();
     const [draggedPlan, setDraggedPlan] = React.useState<OwnPlan>();
     const [fit, setFit] = React.useState(0);
     const [show, setShow] = React.useState<SceneShow>({
@@ -161,8 +173,15 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
 
     const plan = own ? (draggedPlan ?? settings.ownPlan) : undefined;
     const { sceneOptions } = props;
+    const obstacles = React.useMemo(
+        () =>
+            draggedObstacle
+                ? storedObstacles.map(o => (o.id === draggedObstacle.id ? draggedObstacle : o))
+                : storedObstacles,
+        [storedObstacles, draggedObstacle],
+    );
     // while the own plan is dragged, the house follows it
-    const scene = React.useMemo(() => {
+    const house = React.useMemo(() => {
         if (!own || !draggedPlan) {
             return props.scene;
         }
@@ -172,6 +191,8 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
             return props.scene;
         }
     }, [own, draggedPlan, props.scene, sceneOptions]);
+    // the obstacles stand in the house: the sun stops at them here as it does in the adapter
+    const scene = React.useMemo(() => house && withObstacles(house, obstacles), [house, obstacles]);
     const floors = scene?.floors ?? [];
     const floorId = floors.some(f => f.id === floor)
         ? floor
@@ -249,7 +270,8 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
 
     // the sun on the zones, not more often than the page can take
     const last = React.useRef(0);
-    const moving = !!draggedZone || !!draggedMirror || !!draggedPlan || (playing && mode === 'pick');
+    const moving =
+        !!draggedZone || !!draggedMirror || !!draggedObstacle || !!draggedPlan || (playing && mode === 'pick');
     const showPatches = show.patches;
     React.useEffect(() => {
         if (!scene || !toSun) {
@@ -332,6 +354,26 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
         props.onZones(changeZone(stored, id, patch, readZone));
     const changeMirror = (id: string, patch: Partial<MirrorSetting>): void =>
         props.onOwnMirrors(changeZone(storedMirrors, id, patch, readMirror));
+    const changeObstacle = (id: string, patch: Partial<Obstacle>): void =>
+        props.onObstacles(changeZone(storedObstacles, id, patch, readObstacle));
+    const createObstacle = (box: PlanBox): void => {
+        const added = addZone(
+            storedObstacles,
+            {
+                ...box,
+                ...NEW_OBSTACLE,
+                name: freeName(storedObstacles, t('obstacleNew')),
+                floor: floorId,
+                enabled: true,
+            },
+            readObstacle,
+        );
+        setTool('select');
+        if (added.id) {
+            props.onObstacles(added.zones);
+            setSelection({ kind: 'obstacle', id: added.id });
+        }
+    };
     const createZone = (box: PlanBox): void => {
         const added = addZone(
             stored,
@@ -538,9 +580,13 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
         />
     );
 
-    const tools: Tool[] = own ? ['select', 'wall', 'window', 'slab', 'zone', 'mirror'] : ['select', 'zone', 'mirror'];
+    const tools: Tool[] = own
+        ? ['select', 'wall', 'window', 'slab', 'zone', 'mirror', 'obstacle']
+        : ['select', 'zone', 'mirror', 'obstacle'];
     const chosenZone = selection?.kind === 'zone' ? stored.find(z => z.id === selection.id) : undefined;
     const chosenMirror = selection?.kind === 'mirror' ? storedMirrors.find(m => m.id === selection.id) : undefined;
+    const chosenObstacle =
+        selection?.kind === 'obstacle' ? storedObstacles.find(o => o.id === selection.id) : undefined;
     const ownPlan = settings.ownPlan;
     const chosenWall = own && selection?.kind === 'wall' ? ownPlan.walls.find(w => w.id === selection.id) : undefined;
     const chosenWindow =
@@ -550,13 +596,15 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
         ? chosenZone.name
         : chosenMirror
           ? chosenMirror.name
-          : chosenWall
-            ? t('tool_wall')
-            : chosenWindow
-              ? chosenWindow.name
-              : chosenSlab
-                ? chosenSlab.name
-                : t('zoneNone');
+          : chosenObstacle
+            ? chosenObstacle.name
+            : chosenWall
+              ? t('tool_wall')
+              : chosenWindow
+                ? chosenWindow.name
+                : chosenSlab
+                  ? chosenSlab.name
+                  : t('zoneNone');
 
     return (
         <Box
@@ -729,6 +777,7 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
                         floor={floorId}
                         zones={zones}
                         ownMirrors={ownMirrors}
+                        obstacles={obstacles}
                         plan={plan}
                         tool={tool}
                         selection={selection}
@@ -759,8 +808,15 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
                                 changeMirror(mirror.id, mirror);
                             }
                         }}
+                        onObstacle={(obstacle, done) => {
+                            setDraggedObstacle(done ? undefined : obstacle);
+                            if (done) {
+                                changeObstacle(obstacle.id, obstacle);
+                            }
+                        }}
                         onPlan={onPlan}
                         onCreateZone={createZone}
+                        onCreateObstacle={createObstacle}
                         onCreateMirror={createMirror}
                     />
                     <Typography
@@ -1071,6 +1127,30 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
                                 setSelection(copied.id ? { kind: 'mirror', id: copied.id } : undefined);
                             }}
                         />
+                    ) : chosenObstacle ? (
+                        <ObstacleForm
+                            key={chosenObstacle.id}
+                            obstacle={chosenObstacle}
+                            scene={scene}
+                            t={t}
+                            lang={lang}
+                            floorName={floorName}
+                            onChange={patch => changeObstacle(chosenObstacle.id, patch)}
+                            onDelete={() => {
+                                props.onObstacles(storedObstacles.filter(o => o.id !== chosenObstacle.id));
+                                setSelection(undefined);
+                            }}
+                            onDuplicate={() => {
+                                const copied = duplicateZone(
+                                    storedObstacles,
+                                    chosenObstacle.id,
+                                    freeName(storedObstacles, t('obstacleNew')),
+                                    readObstacle,
+                                );
+                                props.onObstacles(copied.zones);
+                                setSelection(copied.id ? { kind: 'obstacle', id: copied.id } : undefined);
+                            }}
+                        />
                     ) : chosenWall ? (
                         <WallForm
                             key={chosenWall.id}
@@ -1109,6 +1189,93 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
                     )}
                 </Paper>
             </Box>
+
+            <Paper
+                variant="outlined"
+                sx={{ p: 1.5, overflowX: 'auto' }}
+                data-testid="obstacle-list"
+            >
+                <Typography variant="subtitle1">{t('obstacles')}</Typography>
+                <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ mb: 1 }}
+                >
+                    {t('obstaclesHelp')}
+                </Typography>
+                {storedObstacles.length > 0 && (
+                    <Table size="small">
+                        <TableHead>
+                            <TableRow>
+                                <TableCell>{t('zone_name')}</TableCell>
+                                <TableCell>{t('zone_floor')}</TableCell>
+                                <TableCell>{t('obstacleSize')}</TableCell>
+                                <TableCell>{t('obstacleHeights')}</TableCell>
+                                <TableCell>{t('obstacle_enabled')}</TableCell>
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                            {storedObstacles.map(o => {
+                                const known = floors.some(f => f.id === o.floor);
+                                return (
+                                    <TableRow
+                                        key={o.id}
+                                        hover
+                                        selected={o.id === chosenObstacle?.id}
+                                        onClick={() => {
+                                            setSelection({ kind: 'obstacle', id: o.id });
+                                            if (known) {
+                                                setFloor(o.floor);
+                                            }
+                                        }}
+                                        sx={{ cursor: 'pointer' }}
+                                        data-testid={`obstacle-row-${o.id}`}
+                                    >
+                                        <TableCell>
+                                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                                <Box
+                                                    sx={{
+                                                        width: 12,
+                                                        height: 12,
+                                                        flexShrink: 0,
+                                                        background: o.enabled ? COLORS.obstacle : COLORS.zoneOff,
+                                                    }}
+                                                />
+                                                {o.name}
+                                            </Box>
+                                        </TableCell>
+                                        <TableCell>
+                                            {known ? (
+                                                floorName(o.floor)
+                                            ) : (
+                                                <Typography
+                                                    variant="body2"
+                                                    color="error"
+                                                >
+                                                    {t('zoneFloorMissing')}
+                                                </Typography>
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
+                                            {formatNumber(o.w, lang)} × {formatNumber(o.d, lang)} m
+                                        </TableCell>
+                                        <TableCell>
+                                            {formatNumber(o.bottom, lang)} – {formatNumber(o.top, lang)} m
+                                        </TableCell>
+                                        <TableCell onClick={e => e.stopPropagation()}>
+                                            <Switch
+                                                size="small"
+                                                checked={o.enabled}
+                                                onChange={e => changeObstacle(o.id, { enabled: e.target.checked })}
+                                            />
+                                        </TableCell>
+                                    </TableRow>
+                                );
+                            })}
+                        </TableBody>
+                    </Table>
+                )}
+            </Paper>
 
             <Paper
                 variant="outlined"

@@ -133,6 +133,18 @@ window the sun came through.
   the ones to follow. They are taken as upright, the front is the side home3d shows as the front.
 - Mirrors of your own are put into the plan as a flat rectangle: place, width and height, lower edge, turn and lean.
 
+### Obstacles
+
+Where something stands in the way of the sun that the plan does not know – a cupboard, a partition, a large plant, a
+tree in front of the house – you put a box into the plan with the tool "Obstacle": drag a rectangle, then set its
+lower and upper edge above the floor. The sun stops at an obstacle as it stops at a wall, also the sun a mirror
+throws on. The 3D view shows it, and the light of the windows ends on it.
+
+- An obstacle is a solid box. A table is better drawn as its top alone (lower edge 0.7 m, upper edge 0.75 m) than as
+  a box down to the floor.
+- A zone inside an obstacle lies in the shade. A zone that lies on it, or is exactly as large as it, does not.
+- An obstacle can be switched off without deleting it.
+
 ### States
 
 | State | Meaning |
@@ -153,9 +165,10 @@ The states of a window exist for every window of the plan, with or without a shu
 
 ### What it does not know
 
-- Neighbouring houses, trees and the terrain: they are not in the plan.
+- Neighbouring houses, trees and the terrain: they are not in the plan. What matters can be put in as an obstacle.
 - Stairwells: a floor is closed over the whole area of its rooms.
-- Furniture casts no shadow; it is only drawn.
+- Furniture of home3d casts no shadow; it is only drawn. The plan only says how large a piece is, not what shape it
+  has. Put an obstacle where a piece keeps the sun off a zone.
 - A mirror throws the sun on once: light from one mirror to another is not followed.
 - Whether a shutter is down already does not change the calculation: the adapter asks where the sun would fall.
 
@@ -170,6 +183,7 @@ Mastershort, Denis Haev, psychoschurik), so that the house is the one home3d dra
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (ticaki) Obstacles: boxes you put into the plan that let no sun through (a cupboard, a partition, a tree), shown in the plan and in 3D
 - (ticaki) The description names the plan of your own, the German manual is linked for ioBroker, and the state info.connection says what it means
 - (ticaki) Development: Oxlint and Oxfmt (`@iobroker/ox-config`) replace ESLint and Prettier, TypeScript 7
 - (ticaki) Development: the build directory is cleaned with `clean-dir` of `@iobroker/adapter-dev`, rimraf is gone

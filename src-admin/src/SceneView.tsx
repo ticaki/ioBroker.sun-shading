@@ -57,7 +57,7 @@ const CAMERA_REACH = 4;
 /** Most rays that are drawn from the points in the sun. */
 const MAX_RAYS = 60;
 
-type Layer = 'wall' | 'floor' | 'ceiling' | 'roof' | 'outdoor' | 'furniture';
+type Layer = 'wall' | 'floor' | 'ceiling' | 'roof' | 'outdoor' | 'furniture' | 'obstacle';
 
 function geometry(positions: number[]): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
@@ -177,6 +177,8 @@ function buildHouse(scene: Scene, house: THREE.Group, windows: THREE.Group, dark
         } else if (p.kind === 'slab') {
             // what the user drew over his plan: shown and hidden like a ceiling, so that one can look inside
             add('ceiling', p.floor, COLORS.slab, prismMesh(p.footprint, p.y0, p.y1));
+        } else if (p.kind === 'obstacle') {
+            add('obstacle', p.floor, COLORS.obstacle, prismMesh(p.footprint, p.y0, p.y1));
         } else {
             const color = p.kind === 'hedge' ? COLORS.hedge : COLORS.balcony;
             add('outdoor', p.floor, color, prismMesh(p.footprint, p.y0, p.y1));
@@ -351,9 +353,11 @@ export default function SceneView(props: SceneViewProps): React.JSX.Element {
                     : 0.5
                 : layer === 'furniture'
                   ? 0.55
-                  : shown === 'glass'
-                    ? 0.22
-                    : 1;
+                  : layer === 'obstacle'
+                    ? 0.8
+                    : shown === 'glass'
+                      ? 0.22
+                      : 1;
             m.transparent = opacity < 1;
             m.opacity = opacity;
             m.depthWrite = opacity >= 1;

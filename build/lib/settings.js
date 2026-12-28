@@ -20,6 +20,7 @@ var settings_exports = {};
 __export(settings_exports, {
   DEFAULT_SETTINGS: () => DEFAULT_SETTINGS,
   readMirror: () => readMirror,
+  readObstacle: () => readObstacle,
   readSettings: () => readSettings,
   readZone: () => readZone,
   safeId: () => safeId
@@ -40,6 +41,7 @@ const DEFAULT_SETTINGS = {
   sensors: [],
   mirrors: [],
   ownMirrors: [],
+  obstacles: [],
   interval: 60,
   grid: 5,
   doorsOpen: true,
@@ -120,12 +122,45 @@ function readMirror(v, used) {
     enabled: v.enabled !== false
   };
 }
+const OBSTACLE_MIN = 0.01;
+function readObstacle(v, used) {
+  if (!isRecord(v)) {
+    return null;
+  }
+  const w = number(v.w, 0, 0, 100);
+  const d = number(v.d, 0, 0, 100);
+  const bottom = number(v.bottom, 0, -50, 100);
+  const top = number(v.top, 0, -50, 100);
+  if (w < OBSTACLE_MIN || d < OBSTACLE_MIN || Math.abs(top - bottom) < OBSTACLE_MIN) {
+    return null;
+  }
+  const base = safeId(text(v.id) || text(v.name) || "obstacle");
+  let id = base;
+  for (let i = 2; used.has(id); i++) {
+    id = `${base}_${i}`;
+  }
+  used.add(id);
+  return {
+    id,
+    name: text(v.name) || id,
+    floor: text(v.floor),
+    x: number(v.x, 0),
+    z: number(v.z, 0),
+    w,
+    d,
+    rotation: number(v.rotation, 0, -360, 360),
+    bottom: Math.min(bottom, top),
+    top: Math.max(bottom, top),
+    enabled: v.enabled !== false
+  };
+}
 function readSettings(native) {
   const n = isRecord(native) ? native : {};
   const d = DEFAULT_SETTINGS;
   const source = isRecord(n.source) ? n.source : {};
   const used = /* @__PURE__ */ new Set();
   const usedMirrors = /* @__PURE__ */ new Set();
+  const usedObstacles = /* @__PURE__ */ new Set();
   const windows = {};
   for (const [key, v] of Object.entries(isRecord(n.windows) ? n.windows : {})) {
     if (isRecord(v)) {
@@ -164,6 +199,7 @@ function readSettings(native) {
     })).filter((s) => s.id),
     mirrors: keys(n.mirrors),
     ownMirrors: (Array.isArray(n.ownMirrors) ? n.ownMirrors : []).map((m) => readMirror(m, usedMirrors)).filter((m) => m !== null),
+    obstacles: (Array.isArray(n.obstacles) ? n.obstacles : []).map((o) => readObstacle(o, usedObstacles)).filter((o) => o !== null),
     interval: number(n.interval, d.interval, 10, 3600),
     grid: number(n.grid, d.grid, 1, 100),
     doorsOpen: n.doorsOpen !== false,
@@ -176,6 +212,7 @@ function readSettings(native) {
 0 && (module.exports = {
   DEFAULT_SETTINGS,
   readMirror,
+  readObstacle,
   readSettings,
   readZone,
   safeId

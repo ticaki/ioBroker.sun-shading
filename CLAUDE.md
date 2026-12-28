@@ -34,6 +34,8 @@ Decisions of the author that shape everything:
   - `trace.ts` – `trace()` (is a point lit, through which windows), `traceMirror()` (one bounce), `landing()` (where
     a ray lands, for drawing).
   - `zones.ts` – points on the boxes of the user and what the sun does on them.
+  - `obstacles.ts` – the boxes of the user that let no sun through; `withObstacles()` puts them into the scene as
+    prisms, in the adapter and in the admin page alike.
   - `mirrors.ts`, `sun.ts`, `settings.ts` (types, defaults and the check of what is stored in `native`).
   - `control.ts` – the state machine of a shutter that is moved directly.
   - `home3d/walls.ts`, `home3d/roof-sections.ts` – **taken over unchanged from home3d (MIT)** so that the house is
@@ -110,6 +112,8 @@ author asks for it; never rewrite history that was pushed.
 
 ## Not known to the adapter (by decision or not yet)
 
-Neighbouring houses, trees and terrain (in a plan of the user they can be drawn as slabs), stairwells, shadows of
-furniture, leaning mirrors of home3d, light from one mirror to the next. The coupling with shuttercontrol is
-described after its documentation and was not tried on a running installation when this was written.
+Neighbouring houses, trees and terrain (the user can put them in as obstacles, in a plan of his own also as slabs),
+stairwells, leaning mirrors of home3d, light from one mirror to the next. Shadows of the furniture of home3d are left
+out by decision: the project file only holds the frame of a piece, its shape is drawn by home3d from packs, code, a
+kit and glTF models. The user puts an obstacle where it matters. The coupling with shuttercontrol is described after
+its documentation and was not tried on a running installation when this was written.

@@ -59,7 +59,17 @@ export type WallShape = {
     exterior: boolean;
 };
 
-export type PrismKind = 'wall' | 'floor' | 'ceiling' | 'roof' | 'balcony' | 'railing' | 'hedge' | 'slab';
+export type PrismKind =
+    | 'wall'
+    | 'floor'
+    | 'ceiling'
+    | 'roof'
+    | 'balcony'
+    | 'railing'
+    | 'hedge'
+    | 'slab'
+    /** a box the user put into the house, see obstacles.ts */
+    | 'obstacle';
 
 /** An upright body over a polygon of the plan. */
 export type Prism = {

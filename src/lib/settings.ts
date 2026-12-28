@@ -3,6 +3,7 @@
  * is stored. Pure logic, also used in the browser.
  */
 
+import type { Obstacle } from './obstacles';
 import { EMPTY_PLAN, readOwnPlan, type OwnPlan } from './own-plan';
 import type { Zone } from './zones';
 
@@ -97,6 +98,8 @@ export type Settings = {
     mirrors: string[];
     /** mirrors put in by the user */
     ownMirrors: MirrorSetting[];
+    /** boxes of the user that let no sun through */
+    obstacles: Obstacle[];
     /** seconds between two looks at the sun */
     interval: number;
     /** distance of the points on a zone (cm) */
@@ -122,6 +125,7 @@ export const DEFAULT_SETTINGS: Settings = {
     sensors: [],
     mirrors: [],
     ownMirrors: [],
+    obstacles: [],
     interval: 60,
     grid: 5,
     doorsOpen: true,
@@ -233,6 +237,47 @@ export function readMirror(v: unknown, used: Set<string>): MirrorSetting | null 
     };
 }
 
+/** Smallest size of an obstacle in every direction (m): thinner, a ray would not find it. */
+const OBSTACLE_MIN = 0.01;
+
+/**
+ * An obstacle as it is stored, checked. Null if it is not a body: it needs a size in all three directions.
+ *
+ * @param v what is stored
+ * @param used ids already taken; the id of this obstacle is added
+ */
+export function readObstacle(v: unknown, used: Set<string>): Obstacle | null {
+    if (!isRecord(v)) {
+        return null;
+    }
+    const w = number(v.w, 0, 0, 100);
+    const d = number(v.d, 0, 0, 100);
+    const bottom = number(v.bottom, 0, -50, 100);
+    const top = number(v.top, 0, -50, 100);
+    if (w < OBSTACLE_MIN || d < OBSTACLE_MIN || Math.abs(top - bottom) < OBSTACLE_MIN) {
+        return null;
+    }
+    const base = safeId(text(v.id) || text(v.name) || 'obstacle');
+    let id = base;
+    for (let i = 2; used.has(id); i++) {
+        id = `${base}_${i}`;
+    }
+    used.add(id);
+    return {
+        id,
+        name: text(v.name) || id,
+        floor: text(v.floor),
+        x: number(v.x, 0),
+        z: number(v.z, 0),
+        w,
+        d,
+        rotation: number(v.rotation, 0, -360, 360),
+        bottom: Math.min(bottom, top),
+        top: Math.max(bottom, top),
+        enabled: v.enabled !== false,
+    };
+}
+
 /**
  * The settings of an instance, checked, with defaults for what is missing.
  *
@@ -244,6 +289,7 @@ export function readSettings(native: unknown): Settings {
     const source = isRecord(n.source) ? n.source : {};
     const used = new Set<string>();
     const usedMirrors = new Set<string>();
+    const usedObstacles = new Set<string>();
     const windows: Record<string, WindowSetting> = {};
     for (const [key, v] of Object.entries(isRecord(n.windows) ? n.windows : {})) {
         if (isRecord(v)) {
@@ -287,6 +333,9 @@ export function readSettings(native: unknown): Settings {
         ownMirrors: (Array.isArray(n.ownMirrors) ? n.ownMirrors : [])
             .map(m => readMirror(m, usedMirrors))
             .filter(m => m !== null),
+        obstacles: (Array.isArray(n.obstacles) ? n.obstacles : [])
+            .map(o => readObstacle(o, usedObstacles))
+            .filter(o => o !== null),
         interval: number(n.interval, d.interval, 10, 3600),
         grid: number(n.grid, d.grid, 1, 100),
         doorsOpen: n.doorsOpen !== false,

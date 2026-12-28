@@ -27,6 +27,7 @@ var import_control = require("./lib/control");
 var import_own_plan = require("./lib/own-plan");
 var import_plan_read = require("./lib/plan-read");
 var import_mirrors = require("./lib/mirrors");
+var import_obstacles = require("./lib/obstacles");
 var import_scene = require("./lib/scene");
 var import_settings = require("./lib/settings");
 var import_sun = require("./lib/sun");
@@ -296,6 +297,14 @@ class SunShading extends utils.Adapter {
         this.points.set(zone.id, (0, import_zones.zonePoints)(zone, floor.elevation, this.settings.grid / 100));
       }
       await this.buildShutters(scene);
+      for (const obstacle of this.settings.obstacles) {
+        if (!scene.floors.some((f) => f.id === obstacle.floor)) {
+          this.log.warn(
+            `Obstacle ${obstacle.name}: its floor "${obstacle.floor}" is not in the plan, it is left out.`
+          );
+        }
+      }
+      scene = (0, import_obstacles.withObstacles)(scene, this.settings.obstacles);
       this.mirrors = (0, import_mirrors.trackedMirrors)(scene, this.settings);
       for (const key of this.settings.mirrors) {
         if (!scene.mirrors.some((m) => m.key === key)) {
@@ -304,7 +313,7 @@ class SunShading extends utils.Adapter {
       }
       this.scene = scene;
       this.log.info(
-        `Plan of ${kind === "own" ? "the settings" : `${instance}/${project}`} read: ${scene.floors.length} floors, ${scene.windows.length} windows, ${this.points.size} zones, ${this.mirrors.length} mirrors.`
+        `Plan of ${kind === "own" ? "the settings" : `${instance}/${project}`} read: ${scene.floors.length} floors, ${scene.windows.length} windows, ${this.points.size} zones, ${this.mirrors.length} mirrors, ${scene.prisms.filter((p) => p.kind === "obstacle").length} obstacles.`
       );
       await this.setState("info.connection", true, true);
     } catch (e) {

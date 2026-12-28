@@ -46,6 +46,7 @@ export default class ShadingEditor extends PlanComponent {
                 onZones={zones => void this.onChange('zones', zones)}
                 onMirrors={keys => void this.onChange('mirrors', keys)}
                 onOwnMirrors={mirrors => void this.onChange('ownMirrors', mirrors)}
+                onObstacles={obstacles => void this.onChange('obstacles', obstacles)}
                 onOwnPlan={plan => void this.onChange('ownPlan', plan)}
             />
         );

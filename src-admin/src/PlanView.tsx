@@ -1,5 +1,6 @@
 import React from 'react';
 import { Box } from '@mui/material';
+import type { Obstacle } from '../../src/lib/obstacles';
 import type { OwnPlan } from '../../src/lib/own-plan';
 import type { Scene } from '../../src/lib/scene';
 import type { MirrorSetting } from '../../src/lib/settings';
@@ -56,6 +57,8 @@ export interface PlanViewProps {
     zones: Zone[];
     /** the mirrors the user put in */
     ownMirrors: MirrorSetting[];
+    /** the boxes the user put in that let no sun through */
+    obstacles: Obstacle[];
     /** the plan the user draws himself; undefined with a plan of home3d, which cannot be changed here */
     plan?: OwnPlan;
     tool: Tool;
@@ -87,19 +90,25 @@ export interface PlanViewProps {
     /** a zone that is moved or sized; `done` when the mouse lets go */
     onZone: (zone: Zone, done: boolean) => void;
     onMirror: (mirror: MirrorSetting, done: boolean) => void;
+    onObstacle: (obstacle: Obstacle, done: boolean) => void;
     /** the own plan while something of it is moved (`done` false), and when it has changed for good */
     onPlan: (plan: OwnPlan, done: boolean, select?: OwnPick) => void;
     onCreateZone: (box: PlanBox) => void;
+    onCreateObstacle: (box: PlanBox) => void;
     onCreateMirror: (at: Point) => void;
 }
 
+/** What is moved, sized and turned as a box in the plan. */
+type Boxed = Zone | Obstacle;
+const isZone = (box: Boxed): box is Zone => 'windows' in box;
+
 type Drag =
     | { kind: 'pan'; last: Point; moved: boolean }
-    | { kind: 'draw'; from: Point; to: Point }
+    | { kind: 'draw'; what: 'zone' | 'obstacle'; from: Point; to: Point }
     | { kind: 'wall'; from: Point; to: Point }
-    | { kind: 'move'; zone: Zone; from: Point; now: Zone }
-    | { kind: 'size'; zone: Zone; handle: Handle; now: Zone }
-    | { kind: 'turn'; zone: Zone; now: Zone }
+    | { kind: 'move'; zone: Boxed; from: Point; now: Boxed }
+    | { kind: 'size'; zone: Boxed; handle: Handle; now: Boxed }
+    | { kind: 'turn'; zone: Boxed; now: Boxed }
     | { kind: 'mirror'; mirror: MirrorSetting; from: Point | null; now: MirrorSetting }
     | {
           kind: 'own';
@@ -221,6 +230,12 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
     const mirrorsHere = props.ownMirrors.filter(m => m.floor === floor);
     const reach = REACH / view.scale;
     const chosenZone = selection?.kind === 'zone' ? here.find(z => z.id === selection.id) : undefined;
+    const obstaclesHere = props.obstacles.filter(o => o.floor === floor);
+    const chosenObstacle = selection?.kind === 'obstacle' ? obstaclesHere.find(o => o.id === selection.id) : undefined;
+    /** the zone or the obstacle that is chosen: both are boxes with the same handles */
+    const chosenBox: Boxed | undefined = chosenZone ?? chosenObstacle;
+    const moved = (box: Boxed, done: boolean): void =>
+        isZone(box) ? props.onZone(box, done) : props.onObstacle(box, done);
     const chosenMirror = selection?.kind === 'mirror' ? mirrorsHere.find(m => m.id === selection.id) : undefined;
     const chosenWall = plan && selection?.kind === 'wall' ? plan.walls.find(w => w.id === selection.id) : undefined;
     const chosenSlab = plan && selection?.kind === 'slab' ? plan.slabs.find(x => x.id === selection.id) : undefined;
@@ -250,8 +265,8 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
         const s = mouse(e);
         const p = toWorld(view, s);
         e.currentTarget.setPointerCapture(e.pointerId);
-        if (tool === 'zone') {
-            setDrag({ kind: 'draw', from: p, to: p });
+        if (tool === 'zone' || tool === 'obstacle') {
+            setDrag({ kind: 'draw', what: tool, from: p, to: p });
             return;
         }
         if (tool === 'mirror') {
@@ -281,13 +296,13 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
             return;
         }
         // what is chosen first: its handles lie over everything else
-        const handle = chosenZone && hitHandle(chosenZone, p, reach);
-        if (chosenZone && handle) {
-            setDrag({ kind: 'size', zone: chosenZone, handle, now: chosenZone });
+        const handle = chosenBox && hitHandle(chosenBox, p, reach);
+        if (chosenBox && handle) {
+            setDrag({ kind: 'size', zone: chosenBox, handle, now: chosenBox });
             return;
         }
-        if (chosenZone && near(turnPoint(chosenZone, TURN / view.scale), p)) {
-            setDrag({ kind: 'turn', zone: chosenZone, now: chosenZone });
+        if (chosenBox && near(turnPoint(chosenBox, TURN / view.scale), p)) {
+            setDrag({ kind: 'turn', zone: chosenBox, now: chosenBox });
             return;
         }
         if (chosenMirror && near(turnHandle(chosenMirror), p)) {
@@ -314,10 +329,12 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
             setDrag({ kind: 'mirror', mirror, from: p, now: mirror });
             return;
         }
-        // the smallest one under the mouse: a zone inside another one can still be taken
-        const hit = here.filter(z => pointInBox(z, p)).sort((a, b) => a.w * a.d - b.w * b.d)[0];
+        // the smallest one under the mouse: a zone inside another one, or on an obstacle, can still be taken
+        const hit = [...here, ...obstaclesHere]
+            .filter((z: Boxed) => pointInBox(z, p))
+            .sort((a, b) => a.w * a.d - b.w * b.d)[0];
         if (hit) {
-            props.onSelect({ kind: 'zone', id: hit.id });
+            props.onSelect({ kind: isZone(hit) ? 'zone' : 'obstacle', id: hit.id });
             setDrag({ kind: 'move', zone: hit, from: p, now: hit });
             return;
         }
@@ -376,12 +393,12 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
         } else if (drag.kind === 'turn') {
             const now = { ...drag.zone, rotation: boxRotationTowards(drag.zone, p) };
             setDrag({ ...drag, now });
-            props.onZone(now, false);
+            moved(now, false);
         } else {
             const box = drag.kind === 'move' ? moveBox(drag.zone, drag.from, p) : resizeBox(drag.zone, drag.handle, p);
             const now = { ...drag.zone, ...box };
             setDrag({ ...drag, now });
-            props.onZone(now, false);
+            moved(now, false);
         }
     };
 
@@ -396,8 +413,10 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
             }
         } else if (drag.kind === 'draw') {
             const box = boxFromDrag(drag.from, drag.to);
-            if (box) {
+            if (box && drag.what === 'zone') {
                 props.onCreateZone(box);
+            } else if (box) {
+                props.onCreateObstacle(box);
             }
         } else if (drag.kind === 'wall') {
             const added = plan && addWall(plan, drag.from, drag.to);
@@ -409,7 +428,7 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
         } else if (drag.kind === 'own') {
             props.onPlan(drag.now, true);
         } else {
-            props.onZone(drag.now, true);
+            moved(drag.now, true);
         }
     };
 
@@ -443,6 +462,35 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
             />
         );
     };
+
+    /** The handles of the box that is chosen: eight to size it and a round one to turn it. */
+    const boxHandles = (z: Boxed, color: string): React.JSX.Element => (
+        <>
+            {HANDLES.map(h => {
+                const [hx, hy] = toScreen(view, handlePoint(z, h));
+                return (
+                    <rect
+                        key={h.join()}
+                        x={hx - 4}
+                        y={hy - 4}
+                        width={8}
+                        height={8}
+                        fill={paper}
+                        stroke={color}
+                        strokeWidth={1.5}
+                        data-handle={h.join()}
+                        style={{ cursor: 'pointer' }}
+                    />
+                );
+            })}
+            <line
+                {...line(handlePoint(z, [0, -1]), turnPoint(z, TURN / view.scale))}
+                stroke={COLORS.select}
+                strokeDasharray="3 3"
+            />
+            {dot(turnPoint(z, TURN / view.scale), 'turn', isZone(z) ? 'zone-turn' : 'obstacle-turn')}
+        </>
+    );
 
     return (
         <Box
@@ -677,6 +725,29 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
                         )
                     );
                 })}
+                {obstaclesHere.map(o => {
+                    const chosen = o.id === chosenObstacle?.id;
+                    const color = o.enabled ? COLORS.obstacle : COLORS.zoneOff;
+                    return (
+                        <g
+                            key={o.id}
+                            data-obstacle={o.id}
+                        >
+                            <polygon
+                                points={path(view, zoneCorners(o))}
+                                fill={color}
+                                fillOpacity={chosen ? 0.55 : 0.4}
+                                stroke={color}
+                                strokeWidth={chosen ? 2.5 : 1.5}
+                                strokeDasharray={o.enabled ? undefined : '5 4'}
+                                style={{ cursor: drawing ? 'crosshair' : 'move' }}
+                            >
+                                <title>{o.name}</title>
+                            </polygon>
+                            {chosen && !drawing && boxHandles(o, color)}
+                        </g>
+                    );
+                })}
                 {here.map(z => {
                     const hot = props.hotZones.has(z.id);
                     const color = !z.enabled
@@ -715,35 +786,7 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
                             >
                                 {z.name}
                             </text>
-                            {chosen &&
-                                !drawing &&
-                                HANDLES.map(h => {
-                                    const [hx, hy] = toScreen(view, handlePoint(z, h));
-                                    return (
-                                        <rect
-                                            key={h.join()}
-                                            x={hx - 4}
-                                            y={hy - 4}
-                                            width={8}
-                                            height={8}
-                                            fill={paper}
-                                            stroke={color}
-                                            strokeWidth={1.5}
-                                            data-handle={h.join()}
-                                            style={{ cursor: 'pointer' }}
-                                        />
-                                    );
-                                })}
-                            {chosen && !drawing && (
-                                <>
-                                    <line
-                                        {...line(handlePoint(z, [0, -1]), turnPoint(z, TURN / view.scale))}
-                                        stroke={COLORS.select}
-                                        strokeDasharray="3 3"
-                                    />
-                                    {dot(turnPoint(z, TURN / view.scale), 'turn', 'zone-turn')}
-                                </>
-                            )}
+                            {chosen && !drawing && boxHandles(z, color)}
                         </g>
                     );
                 })}
@@ -836,9 +879,9 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
                 {drawn && (
                     <polygon
                         points={path(view, zoneCorners(drawn))}
-                        fill={COLORS.zone}
+                        fill={drag?.kind === 'draw' && drag.what === 'obstacle' ? COLORS.obstacle : COLORS.zone}
                         fillOpacity={0.25}
-                        stroke={COLORS.zone}
+                        stroke={drag?.kind === 'draw' && drag.what === 'obstacle' ? COLORS.obstacle : COLORS.zone}
                         strokeDasharray="5 4"
                     />
                 )}

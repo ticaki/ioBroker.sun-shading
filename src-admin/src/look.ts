@@ -31,6 +31,7 @@ export const COLORS = {
     sun: '#ffc400',
     select: '#1976d2',
     slab: '#b0bec5',
+    obstacle: '#7e57c2',
 } as const;
 
 /** Translate and fill in {placeholders}. */
@@ -46,7 +47,7 @@ export function formatNumber(v: number, lang: string, digits = 2): string {
 }
 
 /** What the mouse does in the plan: choose and move, or put something new into it. */
-export type Tool = 'select' | 'zone' | 'mirror' | 'wall' | 'window' | 'slab';
+export type Tool = 'select' | 'zone' | 'mirror' | 'obstacle' | 'wall' | 'window' | 'slab';
 
 /** What is chosen in the plan. */
-export type Selection = { kind: 'zone' | 'mirror' | 'wall' | 'window' | 'slab'; id: string } | undefined;
+export type Selection = { kind: 'zone' | 'mirror' | 'obstacle' | 'wall' | 'window' | 'slab'; id: string } | undefined;

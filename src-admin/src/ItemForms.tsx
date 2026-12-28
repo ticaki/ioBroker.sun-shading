@@ -11,6 +11,7 @@ import {
     TextField,
 } from '@mui/material';
 import { ContentCopy, Delete } from '@mui/icons-material';
+import type { Obstacle } from '../../src/lib/obstacles';
 import type { OwnPlan, OwnSlab, OwnWall, OwnWindow } from '../../src/lib/own-plan';
 import type { Scene } from '../../src/lib/scene';
 import type { MirrorSetting } from '../../src/lib/settings';
@@ -161,6 +162,103 @@ export function MirrorForm(props: {
                 {number('tilt', '°', -90, 90)}
             </Box>
             <Box sx={{ typography: 'caption', color: 'text.secondary' }}>{t('mirrorFormHelp')}</Box>
+            <Buttons
+                t={t}
+                onDelete={props.onDelete}
+                onDuplicate={props.onDuplicate}
+            />
+        </Box>
+    );
+}
+
+/** An obstacle: a box that lets no sun through. */
+export function ObstacleForm(props: {
+    obstacle: Obstacle;
+    scene: Scene;
+    t: Translate;
+    lang: string;
+    /** name of a floor that has none of its own */
+    floorName: (id: string) => string;
+    onChange: (patch: Partial<Obstacle>) => void;
+    onDelete: () => void;
+    onDuplicate: () => void;
+}): React.JSX.Element {
+    const { obstacle, scene, t, lang } = props;
+    const number = (
+        key: 'x' | 'z' | 'w' | 'd' | 'rotation' | 'bottom' | 'top',
+        unit: string,
+        min?: number,
+        max?: number,
+    ): React.JSX.Element => (
+        <NumberInput
+            label={t(`zone_${key}`)}
+            value={obstacle[key]}
+            unit={unit}
+            min={min}
+            max={max}
+            lang={lang}
+            testId={`obstacle-${key}`}
+            onCommit={v => v !== null && props.onChange({ [key]: v })}
+        />
+    );
+    return (
+        <Box
+            sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}
+            data-testid="obstacle-form"
+        >
+            <Box sx={ROW}>
+                <NameField
+                    label={t('zone_name')}
+                    value={obstacle.name}
+                    helper={`ID: ${obstacle.id}`}
+                    onCommit={name => props.onChange({ name })}
+                />
+                {scene.floors.length > 1 && (
+                    <FormControl
+                        variant="standard"
+                        size="small"
+                        sx={{ minWidth: 140, mb: '22px' }}
+                    >
+                        <InputLabel shrink>{t('zone_floor')}</InputLabel>
+                        <Select
+                            value={scene.floors.some(f => f.id === obstacle.floor) ? obstacle.floor : ''}
+                            onChange={e => props.onChange({ floor: e.target.value })}
+                        >
+                            {scene.floors.map(f => (
+                                <MenuItem
+                                    key={f.id}
+                                    value={f.id}
+                                >
+                                    {props.floorName(f.id)}
+                                </MenuItem>
+                            ))}
+                        </Select>
+                    </FormControl>
+                )}
+                <FormControlLabel
+                    sx={{ mb: '18px' }}
+                    control={
+                        <Switch
+                            checked={obstacle.enabled}
+                            onChange={e => props.onChange({ enabled: e.target.checked })}
+                            slotProps={{ input: { 'data-testid': 'obstacle-enabled' } as object }}
+                        />
+                    }
+                    label={t('obstacle_enabled')}
+                />
+            </Box>
+            <Box sx={ROW}>
+                {number('x', 'm')}
+                {number('z', 'm')}
+                {number('w', 'm', 0.01, 100)}
+                {number('d', 'm', 0.01, 100)}
+                {number('rotation', '°', -360, 360)}
+            </Box>
+            <Box sx={ROW}>
+                {number('bottom', 'm', -50, obstacle.top - 0.01)}
+                {number('top', 'm', obstacle.bottom + 0.01, 100)}
+            </Box>
+            <Box sx={{ typography: 'caption', color: 'text.secondary' }}>{t('obstacleFormHelp')}</Box>
             <Buttons
                 t={t}
                 onDelete={props.onDelete}
