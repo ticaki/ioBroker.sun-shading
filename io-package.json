@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "sun-shading",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "news": {
+      "0.2.1": {
+        "en": "The state `position` of a window has the role `value.blind`: it is read-only, `level.blind` is for states that can be written",
+        "de": "Der Status `Position` eines Fensters hat die Rolle `value.blind`: schreibgeschützt, `level.blind` steht für schreibbare Zustände",
+        "ru": "Состояние «положение» окна играет роль `value.blind`: оно доступно только для чтения, `level.blind` предназначено для состояний, которые можно записать",
+        "pt": "O estado `position` de uma janela tem a função `value.blind`: só de leitura, `level.blind` é de estados escritos",
+        "nl": "De status `positie` van een venster heeft de rol `value.blind`: het is enkel lezen, `level.blind` is voor staten die kunnen worden geschreven",
+        "fr": "La position d'état d'une fenêtre a le rôle value.blind : elle est en lecture seule, level.blind est réservé aux états qui peuvent être écrits",
+        "it": "Lo stato `position` di una finestra ha il ruolo `value.blind`: è di sola lettura, `level.blind` è per stati scrivibili",
+        "es": "El estado «posición» de una ventana es «valor.ciego»: es de solo lectura, «nivel.ciego» es para los estados que se pueden escribir",
+        "pl": "Stan „pozycja” okna pełni rolę „value.blind”: jest tylko do odczytu, „level.blind” jest dla stanów, które można zapisać",
+        "uk": "Стан `position` вікна має роль `значення.blind`: він доступний лише для читання, `level.blind` призначений для станів, які можна записати",
+        "zh-cn": "窗口的状态 “位置” 的作用是 value.blind：它是只读的，“level.blind” 用于可以写入的状态"
+      },
       "0.2.0": {
         "en": "Obstacles: boxes you put into the plan that let no sun through (a cupboard, a partition, a tree), shown in the plan and in 3D\nThe description names the plan of your own, the German manual is linked for ioBroker, and the state info.connection says what it means\nDevelopment: Oxlint and Oxfmt (`@iobroker/ox-config`) replace ESLint and Prettier, TypeScript 7\nDevelopment: the build directory is cleaned with `clean-dir` of `@iobroker/adapter-dev`, rimraf is gone\nThe manuals say that a shutter is moved only when the sun protection begins and when it ends\nThe settings say which way the positions count: 100 = open and 0 = closed as ioBroker defines it, the other way round for blinds that count so\nadmin 8.3.28 / js-controller 8: the objects tab shows where the adapter uses a state (the states of the blinds and the sensors), also while the instance is stopped",
         "de": "Hindernisse: Boxen, die Sie in den Plan legen, ohne Sonne (Schrank, Trennwand, Baum), im Plan und in 3D\nDie Beschreibung nennt Ihren Plan, das deutsche Handbuch ist verlinkt für ioBroker und die Status-Info sagt, was das heißt\nEntwicklung: Oxlint und Oxfmt (`@iobroker /ox-config`) ersetzen ESLint und Prettier, TypeScript 7\nEntwicklung: Das Build-Verzeichnis wird mit `clean-dir` von @iobroker /adapter-dev gelöscht, Rimraf ist weg\nIn den Handbüchern steht, dass ein Rollladen nur bewegt wird, wenn der Sonnenschutz endet.\nDie Einstellungen sagen, wie die Positionen zählen: 100 = offen und 0 = geschlossen, bei Blinds, die zählen\nadmin 8.3.28/js-controller 8: Der Objekt-Tab zeigt, wo der Adapter einen Status nutzt (Jalousien und Sensoren), auch wenn die Instanz gestoppt ist",
