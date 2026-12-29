@@ -49,17 +49,19 @@ einfällt; orange markiert die Fenster, die Sonnenschutz verlangen.*
   Wind … von einem eigenen Sensor oder aus einem Wetter-Adapter. Meist entscheidet ein State für das ganze Haus; ein
   Sensor kann aber auch nur für einzelne Fenster gelten. Jeder Sensor hat zwei Grenzen: Er stimmt ab der ersten zu
   und so lange, bis der Wert die zweite unterschritten hat. Ist die erste Grenze kleiner als die zweite, zählt er
-  andersherum (ein Wert, der niedrig bleiben muss, zum Beispiel Wind). Alle aktiven Sensoren müssen zustimmen.
-- **Scheint die Sonne? (optional)** Das kann ein Lichtsensor im Freien erkennen. Schalte in seiner Zeile „Erkennt, ob
-  die Sonne scheint“ ein, trage seine Höhe ein und zieh seinen Punkt im Plan dorthin, wo er hängt. Der Adapter
-  berücksichtigt dann, dass abends weniger Licht ankommt. Bei einem Sensor in Lux trägt er passende Grenzen ein (50000
-  und 30000). Liegt der Sensor im Schatten des Hauses oder steht die Sonne sehr tief, kann er nichts erkennen: Dann
-  gilt, was er zuletzt gesehen hat, bis die Sonne untergegangen ist. Wolken, die in dieser Zeit aufziehen, bemerkt er
-  nicht. Morgens muss er erst einmal Sonne sehen. Ist er hell, zählt das immer, egal wo laut Plan Schatten liegt.
-- **Lichtsensor hinter dem Rollladen (optional).** Ist er hell, scheint die Sonne. Ist er dunkel, sagt das nichts, denn
-  der Rollladen kann zu sein: Schalte dafür „Sitzt hinter dem Rollladen“ ein. Von den Sensoren, die die Sonne erkennen,
-  genügt einer, der sie sieht, und es gilt, was zuletzt gemeldet wurde. Alle anderen Sensoren müssen zusätzlich
-  zustimmen.
+  andersherum (ein Wert, der niedrig bleiben muss, zum Beispiel Wind). Alle normalen Sensoren müssen zustimmen.
+- **Lichtsensoren (optional).** Bei Lichtsensoren reichen zwei Grenzen nicht, deshalb hat jeder Sensor eine Art:
+  - *Normaler Sensor (muss zustimmen):* Der Wert zählt so, wie er ist, etwa bei Temperatur oder Wind.
+  - *Lichtsensor außen (Lichteinfall mitberechnet):* Tiefe Abendsonne und der Schatten des Hauses werden mitberechnet.
+    Trage seine Höhe ein und zieh seinen Punkt im Plan dorthin, wo er hängt. Hell zählt immer. Dunkel zählt nur,
+    solange er laut Plan in der Sonne liegt; im Schatten oder bei sehr tiefer Sonne gilt bis zum Sonnenuntergang, was
+    er zuletzt gesehen hat. Ziehen abends Wolken auf, bleibt das deshalb womöglich unbemerkt.
+  - *Lichtsensor innen (löst nur aus):* Ist er hell, scheint die Sonne. Ist er dunkel, zählt er nicht, denn der
+    Rollladen davor kann zu sein.
+
+  Bei Sensoren in Lux werden passende Grenzen eingetragen. Von mehreren Lichtsensoren genügt einer, der die Sonne sieht,
+  und es gilt, was zuletzt gemeldet wurde; morgens muss erst einer von ihnen Sonne sehen. Normale Sensoren müssen
+  zusätzlich zustimmen.
 - **Bestätigte Werte.** Von den States der Sensoren und Rollläden zählen nur bestätigte Werte (`ack`); ein
   unbestätigter ist ein Befehl, den noch niemand ausgeführt hat. States in `0_userdata.0` zählen immer, dort müssen
   Skripte also nichts bestätigen.
