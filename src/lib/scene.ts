@@ -6,7 +6,8 @@
  */
 
 import type { Building, Floor, FreeWall, Room, RoofSection, Vec2 } from './home3d/model';
-import { pointInPolygon, signedArea } from './home3d/model';
+import { doorStyle, pointInPolygon, signedArea } from './home3d/model';
+import { doorLeaf, type DoorLeaf } from './doors';
 import { generateWalls, locateOpening, openingHost, slopeTop, type Wall } from './home3d/walls';
 import {
     coversIn,
@@ -41,7 +42,17 @@ import type { V3 } from './sun';
 export type HoleKind = 'window' | 'door' | 'passage' | 'garage';
 
 /** An opening through a wall, in the wall's own frame: s along its axis from its start, y above the ground floor. */
-export type WallHole = { key: string; kind: HoleKind; s0: number; s1: number; y0: number; y1: number };
+export type WallHole = {
+    key: string;
+    /** a door of glass in an outer wall is a window, between two rooms it is a passage: the sun shines through it */
+    kind: HoleKind;
+    s0: number;
+    s1: number;
+    y0: number;
+    y1: number;
+    /** what stands in the opening of a door while it is shut */
+    leaf?: DoorLeaf;
+};
 
 /** What a wall needs beyond its footprint: where its top is and where it is open. */
 export type WallShape = {
@@ -119,6 +130,16 @@ export type SceneWindow = {
     cover?: string;
     /** corners for drawing */
     outline: V3[];
+    /** the glass, where it does not fill the opening: the panes in and beside the leaf of a front door */
+    panes?: V3[][];
+};
+
+/** An opening without a door in an outer wall: the sun comes in, but there is no blind that could keep it out. */
+export type ScenePassage = {
+    /** "<floor id>/<opening id>" */
+    key: string;
+    floor: string;
+    outline: V3[];
 };
 
 export type SceneBox = {
@@ -153,6 +174,7 @@ export type Scene = {
     prisms: Prism[];
     panels: Panel[];
     windows: SceneWindow[];
+    passages: ScenePassage[];
     /** furniture as boxes, only for drawing */
     furniture: SceneBox[];
     /** every piece of furniture that is a mirror by its kind or its name; which of them reflect is set by the user */
@@ -691,41 +713,59 @@ function buildFloor(b: Building, floor: Floor, opt: SceneOptions, scene: Scene):
         const len = Math.hypot(wall.b[0] - wall.a[0], wall.b[1] - wall.a[1]);
         const width = Math.min(o.width, len);
         const s0 = Math.max(0, Math.min(len - width, hit.s - width / 2));
+        const style = o.type === 'door' ? doorStyle(o, wall.exterior) : undefined;
+        // as home3d: a sliding door in an outer wall is one of glass, between two rooms it is not
+        const glazed = style === 'glass' || (style === 'sliding' && wall.exterior);
         const kind: HoleKind =
-            o.type === 'window'
+            o.type === 'window' || (glazed && wall.exterior)
                 ? 'window'
                 : o.type === 'garage'
                   ? 'garage'
-                  : o.style === 'passage'
+                  : style === 'passage' || glazed
                     ? 'passage'
                     : 'door';
         const key = `${floor.id}/${o.id}`;
         const y0 = floor.elevation + Math.max(0, o.sill);
         const y1 = floor.elevation + Math.max(0, o.sill) + o.height;
-        shape.holes.push({ key, kind, s0, s1: s0 + width, y0, y1 });
-        if (kind !== 'window') {
+        const hole: WallHole = { key, kind, s0, s1: s0 + width, y0, y1 };
+        if (kind === 'door' && style) {
+            hole.leaf = doorLeaf(o, style, { wall, room: host!.room, s0, width, floor: floor.elevation, y1 });
+        }
+        shape.holes.push(hole);
+        // the glass of a front door lets the sun in like a window, and may have a blind like one
+        const glass = wall.exterior ? (hole.leaf?.glass ?? []) : [];
+        const open = kind === 'passage' && wall.exterior;
+        if (kind !== 'window' && !glass.length && !open) {
             continue;
         }
         const room = rooms.find(r => r.id === o.room_id);
-        // drawn in the middle of the wall
-        const d = (wall.left - wall.right) / 2;
-        const at = (s: number, y: number): V3 => [
+        const at = (s: number, y: number, d: number): V3 => [
             wall.a[0] + shape.ax[0] * s - shape.ax[1] * d,
             y,
             wall.a[1] + shape.ax[1] * s + shape.ax[0] * d,
         ];
-        // a window under a slope ends there
-        const topAt = (s: number): number =>
+        // an opening under a slope ends there
+        const topAt = (s: number, y: number): number =>
             Math.min(
-                y1,
+                y,
                 shape.top[1][Math.max(0, Math.min(shape.top[1].length - 1, Math.round((s - shape.s0) / shape.step)))],
             );
-        const n = Math.max(1, Math.ceil(width / 0.1));
-        const upper: V3[] = [];
-        for (let i = n; i >= 0; i--) {
-            const s = s0 + (width * i) / n;
-            upper.push(at(s, Math.max(y0, topAt(s))));
+        const pane = (from: number, to: number, low: number, high: number, d: number): V3[] => {
+            const n = Math.max(1, Math.ceil((to - from) / 0.1));
+            const upper: V3[] = [];
+            for (let i = n; i >= 0; i--) {
+                const s = from + ((to - from) * i) / n;
+                upper.push(at(s, Math.max(low, topAt(s, high)), d));
+            }
+            return [at(from, low, d), at(to, low, d), ...upper];
+        };
+        // drawn in the middle of the wall
+        const outline = pane(s0, s0 + width, y0, y1, (wall.left - wall.right) / 2);
+        if (open) {
+            scene.passages.push({ key, floor: floor.id, outline });
+            continue;
         }
+        const leaf = hole.leaf;
         scene.windows.push({
             key,
             id: o.id,
@@ -736,7 +776,8 @@ function buildFloor(b: Building, floor: Floor, opt: SceneOptions, scene: Scene):
             roof: false,
             exterior: wall.exterior,
             cover: o.cover && o.cover !== 'none' ? o.cover : undefined,
-            outline: [at(s0, y0), at(s0 + width, y0), ...upper],
+            outline,
+            ...(leaf && { panes: glass.map(g => pane(g.s0, g.s1, g.y0, g.y1, (leaf.d0 + leaf.d1) / 2)) }),
         });
     }
     for (const room of rooms) {
@@ -876,6 +917,7 @@ export function buildScene(building: Building, options: Partial<SceneOptions> = 
         prisms: [],
         panels: [],
         windows: [],
+        passages: [],
         furniture: [],
         mirrors: [],
         floors: b.floors

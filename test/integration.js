@@ -146,6 +146,33 @@ tests.integration(path.join(__dirname, '..'), {
             });
         });
 
+        suite('a sensor between two calculations of the sun', getHarness => {
+            it('ends the sun protection before the sun is followed again', async function () {
+                this.timeout(90000);
+                const harness = getHarness();
+                const sensor = '0_userdata.0.lux';
+                await harness.objects.setObjectAsync(sensor, {
+                    type: 'state',
+                    common: { name: 'Lux', type: 'number', role: 'value.brightness', read: true, write: true },
+                    native: {},
+                });
+                await harness.states.setStateAsync(sensor, { val: 50000, ack: true });
+                // the sensors are looked at after 30.5 s, the sun is followed after 61 s
+                await start(harness, {
+                    interval: 61,
+                    sensors: [{ id: sensor, name: 'Lux', on: 30000, off: 20000, windows: [], enabled: true }],
+                });
+                const started = Date.now();
+                const position = `${NS}.windows.eg_w1.position`;
+                await until('the window counts as shaded', async () => (await value(harness, position)) === 20);
+                await harness.states.setStateAsync(sensor, { val: 100, ack: true });
+                await until('the window counts as open again', async () => (await value(harness, position)) === 100, 45000);
+                expect(Date.now() - started).to.be.lessThan(55000);
+                expect(await value(harness, `${NS}.windows.eg_w1.demand`)).to.equal(0);
+                expect(await value(harness, `${NS}.windows.eg_w1.share`)).to.be.greaterThan(0);
+            });
+        });
+
         suite('a zone in the sun, a window without a blind', getHarness => {
             it('shows in its own states what it would do', async function () {
                 this.timeout(90000);

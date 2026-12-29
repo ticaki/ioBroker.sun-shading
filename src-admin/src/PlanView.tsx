@@ -80,6 +80,10 @@ export interface PlanViewProps {
     /** keys of the windows the sun comes through */
     litWindows: Set<string>;
     furniture: boolean;
+    /** walls and furniture pale, so that the light stands out */
+    spotlight: boolean;
+    /** doors between rooms count as open: their leaves are not drawn */
+    doorsOpen: boolean;
     dark: boolean;
     height: number;
     /** counts up to show the whole floor again */
@@ -523,7 +527,8 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
     const ink = dark ? '#e0e0e0' : '#333';
     const paper = dark ? '#1e1e1e' : '#fafafa';
     const roomFill = dark ? '#2c2c2c' : '#ffffff';
-    const wallFill = dark ? COLORS.wallDark : '#555';
+    const { spotlight } = props;
+    const wallFill = spotlight ? (dark ? '#5f676d' : '#b4bbc1') : dark ? COLORS.wallDark : '#555';
     const north = (scene.north * Math.PI) / 180;
     const compass = { x: width - 44, y: 44, r: 26 };
     const sunAngle = props.sun && props.sun.elevation > 0 ? ((scene.north + props.sun.azimuth) * Math.PI) / 180 : null;
@@ -627,8 +632,8 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
                     <path
                         d={patchPath}
                         transform={`scale(${view.scale}) translate(${-view.x} ${-view.z})`}
-                        fill={COLORS.patch}
-                        fillOpacity={dark ? 0.45 : 0.75}
+                        fill={spotlight ? COLORS.patchStrong : COLORS.patch}
+                        fillOpacity={spotlight ? 1 : dark ? 0.45 : 0.75}
                         pointerEvents="none"
                         data-testid="shading-plan-patches"
                     />
@@ -637,8 +642,8 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
                     <path
                         d={mirrorPath}
                         transform={`scale(${view.scale}) translate(${-view.x} ${-view.z})`}
-                        fill={COLORS.patchMirror}
-                        fillOpacity={dark ? 0.4 : 0.85}
+                        fill={spotlight ? COLORS.patchMirrorStrong : COLORS.patchMirror}
+                        fillOpacity={spotlight ? 0.9 : dark ? 0.4 : 0.85}
                         pointerEvents="none"
                         data-testid="shading-plan-mirror-patches"
                     />
@@ -651,9 +656,9 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
                                 key={f.id}
                                 points={path(view, f.footprint)}
                                 fill={COLORS.furniture}
-                                fillOpacity={0.18}
+                                fillOpacity={spotlight ? 0 : 0.18}
                                 stroke={COLORS.furniture}
-                                strokeOpacity={0.6}
+                                strokeOpacity={spotlight ? 0.35 : 0.6}
                             >
                                 <title>{f.name}</title>
                             </polygon>
@@ -672,27 +677,52 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
                     }
                     const d = w.rows[1];
                     const thick = Math.max(2, Math.abs(w.rows[0] - w.rows[2]) * view.scale);
-                    const at = (s: number): Point =>
-                        toScreen(view, [w.a[0] + w.ax[0] * s - w.ax[1] * d, w.a[1] + w.ax[1] * s + w.ax[0] * d]);
+                    const along = (
+                        s0: number,
+                        s1: number,
+                        across = d,
+                    ): { x1: number; y1: number; x2: number; y2: number } => {
+                        const at = (s: number): Point => [
+                            w.a[0] + w.ax[0] * s - w.ax[1] * across,
+                            w.a[1] + w.ax[1] * s + w.ax[0] * across,
+                        ];
+                        return line(at(s0), at(s1));
+                    };
                     return w.holes.map(h => {
-                        const [x1, y1] = at(h.s0);
-                        const [x2, y2] = at(h.s1);
-                        const hot = h.kind === 'window' && props.hotWindows.has(h.key);
-                        const name = h.kind === 'window' ? scene.windows.find(x => x.key === h.key)?.name : undefined;
+                        // a front door with glass is a window too
+                        const window = scene.windows.find(x => x.key === h.key);
+                        const hot = !!window && props.hotWindows.has(h.key);
+                        const leaf = w.exterior || !props.doorsOpen ? h.leaf : undefined;
+                        const leafWidth = leaf ? Math.max(2, (leaf.d1 - leaf.d0) * view.scale) : 0;
+                        const leafAt = leaf ? (leaf.d0 + leaf.d1) / 2 : 0;
                         return (
-                            <line
+                            <g
                                 key={`h${i}-${h.key}-${h.s0}`}
-                                x1={x1}
-                                y1={y1}
-                                x2={x2}
-                                y2={y2}
-                                strokeWidth={h.kind === 'window' ? thick : thick + 1}
-                                stroke={h.kind !== 'window' ? roomFill : COLORS.window}
-                                data-window={h.kind === 'window' ? h.key : undefined}
+                                data-window={window ? h.key : undefined}
                                 data-hot={hot || undefined}
                             >
-                                {name && <title>{name}</title>}
-                            </line>
+                                {window && <title>{window.name}</title>}
+                                <line
+                                    {...along(h.s0, h.s1)}
+                                    strokeWidth={h.kind === 'window' ? thick : thick + 1}
+                                    stroke={h.kind !== 'window' ? roomFill : COLORS.window}
+                                />
+                                {leaf && (
+                                    <line
+                                        {...along(h.s0, h.s1, leafAt)}
+                                        strokeWidth={leafWidth}
+                                        stroke={COLORS.door}
+                                    />
+                                )}
+                                {leaf?.glass.map(g => (
+                                    <line
+                                        key={g.s0}
+                                        {...along(g.s0, g.s1, leafAt)}
+                                        strokeWidth={leafWidth + 2}
+                                        stroke={COLORS.window}
+                                    />
+                                ))}
+                            </g>
                         );
                     });
                 })}
@@ -720,7 +750,7 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
                             );
                         })}
                 {sunAngle !== null &&
-                    scene.windows
+                    [...scene.windows, ...scene.passages.map(p => ({ ...p, roof: false }))]
                         .filter(w => (w.roof ? top : w.floor === floor) && w.outline.length > 0)
                         .filter(w => props.litWindows.has(w.key) || props.hotWindows.has(w.key))
                         // windows one above the other share their place in the plan: the stronger arrow on top

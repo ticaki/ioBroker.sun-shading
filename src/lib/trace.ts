@@ -9,7 +9,10 @@ import type { Panel, PanelHole, Prism, Scene, SceneMirror, WallShape } from './s
 import type { V3 } from './sun';
 
 export type TraceOptions = {
-    /** doors let the sun through; passages without a door always do */
+    /**
+     * doors between rooms let the sun through; passages and doors of glass always do. An outer door is always shut:
+     * the sun comes in through its glass only
+     */
     doorsOpen: boolean;
     /** mirrors that throw the sun on */
     mirrors?: readonly SceneMirror[];
@@ -121,7 +124,8 @@ function wallStops(
         const y = o[1] + d[1] * t;
         const z = o[2] + d[2] * t - w.a[1];
         const s = x * w.ax[0] + z * w.ax[1];
-        if (y >= wallTop(w, s, -x * w.ax[1] + z * w.ax[0])) {
+        const across = -x * w.ax[1] + z * w.ax[0];
+        if (y >= wallTop(w, s, across)) {
             continue;
         }
         let open = false;
@@ -132,8 +136,19 @@ function wallStops(
             if (h.kind === 'window') {
                 through.add(h.key);
                 open = true;
-            } else if (h.kind === 'passage' || (h.kind === 'door' && opt.doorsOpen)) {
+            } else if (h.kind === 'passage' || (h.kind === 'door' && opt.doorsOpen && !w.exterior)) {
                 open = true;
+            } else if (h.leaf) {
+                // only the leaf stands in the way, not the whole depth of the wall
+                const { d0, d1, glass } = h.leaf;
+                if (across < d0 || across > d1) {
+                    open = true;
+                } else if (glass.some(g => s >= g.s0 && s <= g.s1 && y >= g.y0 && y <= g.y1)) {
+                    open = true;
+                    if (w.exterior) {
+                        through.add(h.key);
+                    }
+                }
             }
             break;
         }

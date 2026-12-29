@@ -24,6 +24,8 @@ function look(scene: Scene, p: V3, azimuth: number, elevation: number, doorsOpen
     return trace(scene, p, sunVector({ azimuth, elevation }, scene.north), { doorsOpen });
 }
 
+const SHUT = { doorsOpen: false };
+
 describe('spansOver', () => {
     it('gives where a ray runs over a polygon', () => {
         const spans = spansOver(SQUARE, -1, 2, 1, 0);
@@ -118,6 +120,104 @@ describe('trace: doors and passages', () => {
     it('the wall beside the door between the rooms shades', () => {
         const scene = house([groundFloor({ rooms, openings: [window, door] })]);
         expect(look(scene, [0.8, 0.3, 3], 180, 15, true).blocked).to.equal(true);
+    });
+});
+
+describe('trace: doors and passages in an outer wall', () => {
+    // in the middle of the south wall (0.3 m thick): 1 m wide, 2 m high, from x = 1.5 to 2.5
+    const door = { id: 'd1', room_id: 'a', edge: 2, offset: 2, width: 1, type: 'door', sill: 0, height: 2 };
+    const outer = (more: Json): Scene => house([groundFloor({ openings: [{ ...door, ...more }] })]);
+
+    it('a door without glass is shut, also where doors count as open', () => {
+        for (const style of [undefined, 'interior', 'front']) {
+            const scene = outer({ style });
+            expect(look(scene, [2, 0.5, 3], 180, 15, true).blocked, style).to.equal(true);
+            expect(scene.windows, style).to.deep.equal([]);
+            expect(scene.passages, style).to.deep.equal([]);
+        }
+    });
+
+    it('a door of glass is a window, with the blind home3d knows', () => {
+        for (const style of ['glass', 'sliding']) {
+            const scene = outer({ style, cover: 'cover.terrace' });
+            expect(look(scene, [2, 0.5, 3], 180, 15).through, style).to.deep.equal(['eg/d1']);
+            expect(scene.windows.map(w => [w.key, w.cover, w.exterior])).to.deep.equal([
+                ['eg/d1', 'cover.terrace', true],
+            ]);
+        }
+    });
+
+    it('a passage lets the sun in, but there is no window a blind could hang at', () => {
+        const scene = outer({ style: 'passage' });
+        const hit = look(scene, [2, 0.5, 3], 180, 15);
+        expect(hit.blocked).to.equal(false);
+        expect(hit.through).to.deep.equal([]);
+        expect(scene.windows).to.deep.equal([]);
+        expect(scene.passages.map(p => p.key)).to.deep.equal(['eg/d1']);
+    });
+
+    it('a front door with a pane lets the sun in through the pane only', () => {
+        // the pane: x from 1.64 to 2.36, y from 1.1 to 1.82, in the leaf at the inner face of the wall
+        const scene = outer({ style: 'front_glass' });
+        const level = (x: number, y: number): ReturnType<typeof trace> => trace(scene, [x, y, 3], [0, 0, 1], SHUT);
+        expect(level(2, 1.5).through).to.deep.equal(['eg/d1']);
+        expect(level(2, 1.05).blocked).to.equal(true);
+        expect(level(2, 1.85).blocked).to.equal(true);
+        expect(level(1.6, 1.5).blocked).to.equal(true);
+        expect(level(2.4, 1.5).blocked).to.equal(true);
+        expect(scene.windows[0].panes).to.have.length(1);
+    });
+
+    it('two leaves have a pane each', () => {
+        const scene = outer({ style: 'front_glass', leaves: 2, width: 2 });
+        expect(scene.windows[0].panes).to.have.length(2);
+        expect(trace(scene, [2, 1.5, 3], [0, 0, 1], SHUT).blocked).to.equal(true);
+        expect(trace(scene, [1.5, 1.5, 3], [0, 0, 1], SHUT).blocked).to.equal(false);
+        expect(trace(scene, [2.5, 1.5, 3], [0, 0, 1], SHUT).blocked).to.equal(false);
+    });
+
+    it('the pane is as deep as the leaf, not as the wall: a leaf at the outer face shades less to the side', () => {
+        // 60 degrees from the side: within 0.3 m of wall the ray moves 0.52 m along it
+        const slanting: V3 = [Math.sin(Math.PI / 3), 0, Math.cos(Math.PI / 3)];
+        const inwards = outer({ style: 'front_glass' });
+        const outwards = outer({ style: 'front_glass', swing: 'out' });
+        // from the inner face of the wall at x = 1.7: it leaves the leaf at 1.8, and the opening at 2.22
+        expect(trace(inwards, [1.7, 1.5, 4], slanting, SHUT).through).to.deep.equal(['eg/d1']);
+        // at x = 2.2 the leaf inside lets it through, but it ends on the reveal
+        expect(trace(inwards, [2.2, 1.5, 4], slanting, SHUT).blocked).to.equal(true);
+        // the leaf outside is met further along: at 1.55 still beside its pane if it hung inside
+        expect(trace(inwards, [1.55, 1.5, 4], slanting, SHUT).blocked).to.equal(true);
+        expect(trace(outwards, [1.55, 1.5, 4], slanting, SHUT).through).to.deep.equal(['eg/d1']);
+    });
+
+    it('the glass beside a front door sits opposite to the hinge, or where it is asked for', () => {
+        const lit = (more: Json, x: number): boolean =>
+            !trace(outer({ width: 1.4, ...more }), [x, 1, 3], [0, 0, 1], SHUT).blocked;
+        // seen from the room, looking south, left is east: larger x; the opening goes from 1.3 to 2.7
+        expect(lit({ style: 'sidelight', hinge: 'left' }, 1.45)).to.equal(true);
+        expect(lit({ style: 'sidelight', hinge: 'left' }, 2.55)).to.equal(false);
+        expect(lit({ style: 'sidelight', hinge: 'right' }, 2.55)).to.equal(true);
+        expect(lit({ style: 'sidelight', hinge: 'right' }, 1.45)).to.equal(false);
+        expect(lit({ style: 'sidelight', hinge: 'left', sidelight_hinge: true }, 2.55)).to.equal(true);
+        for (const x of [1.45, 2.55]) {
+            expect(lit({ style: 'sidelights' }, x)).to.equal(true);
+        }
+        expect(lit({ style: 'sidelights' }, 2)).to.equal(false);
+    });
+
+    it('between two rooms a door of glass lets the sun through when it is shut, without being a window', () => {
+        const rooms = [
+            { id: 'a', name: 'North', points: SQUARE },
+            { id: 'b', name: 'South', points: SQUARE.map(([x, z]) => [x, z + 4]) },
+        ];
+        const window = { ...door, id: 'w1', room_id: 'b', type: 'window', sill: 0.5, height: 1.5, width: 1.5 };
+        const between = (style: string): Scene =>
+            house([groundFloor({ rooms, openings: [window, { ...door, style }] })]);
+        expect(look(between('glass'), [2, 0.3, 3], 180, 15).through).to.deep.equal(['eg/w1']);
+        expect(between('glass').windows.map(w => w.key)).to.deep.equal(['eg/w1']);
+        // home3d draws a sliding door between two rooms without glass
+        expect(look(between('sliding'), [2, 0.3, 3], 180, 15).blocked).to.equal(true);
+        expect(look(between('sliding'), [2, 0.3, 3], 180, 15, true).blocked).to.equal(false);
     });
 });
 

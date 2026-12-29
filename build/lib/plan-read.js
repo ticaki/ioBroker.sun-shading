@@ -100,7 +100,13 @@ function opening(v) {
     type,
     sill: optNum(o.sill, `sill of ${what}`) ?? 0,
     height: optNum(o.height, `height of ${what}`, 0) ?? (type === "window" ? 1.2 : 2),
+    hinge: o.hinge === "right" ? "right" : "left",
+    leaves: o.leaves === 2 ? 2 : 1,
+    swing: o.swing === "out" ? "out" : "in",
     style: optStr(o.style),
+    sidelight_hinge: o.sidelight_hinge === true,
+    sidelight_width: optNum(o.sidelight_width, `sidelight of ${what}`, 0),
+    sidelight_width2: optNum(o.sidelight_width2, `sidelight of ${what}`, 0),
     cover: optStr(o.cover),
     name: optStr(o.name)
   };

@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import type { WallShape } from '../../src/lib/scene';
 import {
     ceilingMesh,
+    leafMesh,
     meshArea,
     meshBox,
     panelMesh,
@@ -63,6 +64,22 @@ function faceArea(mesh: number[], at: number): number {
     }
     return meshArea(face);
 }
+
+void describe('leaf of a door', () => {
+    const w = wall([{ s0: 1, s1: 2, y0: 0, y1: 2 }]);
+    const hole = { ...w.wall.holes[0], kind: 'door' as const };
+    const leaf = { d0: 0.04, d1: 0.1, glass: [{ s0: 1.2, s1: 1.8, y0: 1, y1: 1.5 }] };
+    void it('has its two faces with the glass left open, as thick as the leaf', () => {
+        const mesh = leafMesh(w, { ...hole, leaf });
+        close(faceArea(mesh, 0.04), 2 - 0.3);
+        close(faceArea(mesh, 0.1), 2 - 0.3);
+        const [x0, y0, z0, x1, y1, z1] = meshBox(mesh);
+        [x0, y0, z0, x1, y1, z1].forEach((v, k) => close(v, [1, 0, 0.04, 2, 2, 0.1][k]));
+    });
+    void it('there is none in a window or a passage', () => {
+        assert.deepEqual(leafMesh(w, hole), []);
+    });
+});
 
 void describe('triangles of the scene', () => {
     void it('a polygon with a hole keeps its area', () => {

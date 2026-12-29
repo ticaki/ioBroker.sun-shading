@@ -80,7 +80,8 @@ function wallStops(w, o, d, t0, t1, opt, through) {
     const y = o[1] + d[1] * t;
     const z = o[2] + d[2] * t - w.a[1];
     const s = x * w.ax[0] + z * w.ax[1];
-    if (y >= wallTop(w, s, -x * w.ax[1] + z * w.ax[0])) {
+    const across = -x * w.ax[1] + z * w.ax[0];
+    if (y >= wallTop(w, s, across)) {
       continue;
     }
     let open = false;
@@ -91,8 +92,18 @@ function wallStops(w, o, d, t0, t1, opt, through) {
       if (h.kind === "window") {
         through.add(h.key);
         open = true;
-      } else if (h.kind === "passage" || h.kind === "door" && opt.doorsOpen) {
+      } else if (h.kind === "passage" || h.kind === "door" && opt.doorsOpen && !w.exterior) {
         open = true;
+      } else if (h.leaf) {
+        const { d0, d1, glass } = h.leaf;
+        if (across < d0 || across > d1) {
+          open = true;
+        } else if (glass.some((g) => s >= g.s0 && s <= g.s1 && y >= g.y0 && y <= g.y1)) {
+          open = true;
+          if (w.exterior) {
+            through.add(h.key);
+          }
+        }
       }
       break;
     }

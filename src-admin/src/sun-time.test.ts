@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { clockText, coordinate, dayText, minutesOf, timeOf } from './sun-time.ts';
+import { clockMinutes, clockText, coordinate, dayText, minutesOf, timeOf } from './sun-time.ts';
 
 void describe('time the sun is shown for', () => {
     void it('day and minutes give the time again', () => {
@@ -18,6 +18,12 @@ void describe('time the sun is shown for', () => {
         assert.equal(clockText(0), '00:00');
         assert.equal(clockText(785), '13:05');
         assert.equal(clockText(1440), '00:00');
+    });
+    void it('what a time field holds', () => {
+        assert.equal(clockMinutes('13:05'), 785);
+        assert.equal(clockMinutes('00:00'), 0);
+        assert.equal(clockMinutes(''), undefined);
+        assert.equal(clockMinutes('24:00'), undefined);
     });
     void it('coordinates of the system settings', () => {
         assert.equal(coordinate(50.5, 90), 50.5);

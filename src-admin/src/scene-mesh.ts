@@ -5,7 +5,7 @@
  */
 
 import { ShapeUtils, Vector2 } from 'three';
-import type { Panel, Prism, WallShape } from '../../src/lib/scene';
+import type { Panel, Prism, WallHole, WallShape } from '../../src/lib/scene';
 
 export type P2 = [number, number];
 export type P3 = [number, number, number];
@@ -222,6 +222,47 @@ export function wallMesh(prism: Pick<Prism, 'footprint' | 'y0' | 'y1' | 'wall'>)
         quad(out, at(h.s0, dl, top(h.s0)), at(h.s1, dl, top(h.s1)), at(h.s1, dr, top(h.s1)), at(h.s0, dr, top(h.s0)));
         if (y0 > base + 1e-6) {
             quad(out, at(h.s0, dl, y0), at(h.s1, dl, y0), at(h.s1, dr, y0), at(h.s0, dr, y0));
+        }
+    }
+    return out;
+}
+
+/**
+ * The leaf of a shut door with its glass left open, as thick as it is. Nothing for an opening without a leaf.
+ *
+ * @param prism the wall the door sits in
+ * @param hole the opening of the door
+ */
+export function leafMesh(prism: Pick<Prism, 'y0' | 'y1' | 'wall'>, hole: WallHole): number[] {
+    const out: number[] = [];
+    const { wall: w } = prism;
+    const { leaf } = hole;
+    const [y0, y1] = [Math.max(prism.y0, hole.y0), Math.min(prism.y1, hole.y1)];
+    if (!w || !leaf || y1 - y0 < 1e-6) {
+        return out;
+    }
+    const at = ([s, y]: P2, d: number): P3 => [
+        w.a[0] + w.ax[0] * s - w.ax[1] * d,
+        y,
+        w.a[1] + w.ax[1] * s + w.ax[0] * d,
+    ];
+    const ring = (s0: number, s1: number, low: number, high: number): P2[] => [
+        [s0, low],
+        [s1, low],
+        [s1, high],
+        [s0, high],
+    ];
+    const outer = ring(hole.s0, hole.s1, y0, y1);
+    const panes = leaf.glass.filter(g => g.y1 < y1).map(g => ring(g.s0, g.s1, g.y0, g.y1));
+    for (const [a, b, c] of triangulate(outer, panes)) {
+        for (const d of [leaf.d0, leaf.d1]) {
+            tri(out, at(a, d), at(b, d), at(c, d));
+        }
+    }
+    for (const edge of [outer, ...panes]) {
+        for (let i = 0; i < edge.length; i++) {
+            const [p, q] = [edge[i], edge[(i + 1) % edge.length]];
+            quad(out, at(p, leaf.d0), at(q, leaf.d0), at(q, leaf.d1), at(p, leaf.d1));
         }
     }
     return out;

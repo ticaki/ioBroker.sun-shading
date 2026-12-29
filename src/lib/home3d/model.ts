@@ -40,11 +40,31 @@ export interface Opening {
     /** height of the bottom above the floor */
     sill: number;
     height: number;
+    /** hinge as seen from the room; with two leaves the side of the main leaf */
+    hinge?: 'left' | 'right';
+    leaves?: 1 | 2;
+    /** a door swings into its room or to the other side: its leaf sits at that face of the wall */
+    swing?: 'in' | 'out';
     style?: string | null;
+    /** one sidelight: on the side of the hinge instead of opposite to it */
+    sidelight_hinge?: boolean;
+    /** width of the sidelights (m); null = automatic; with two, the second is the right one */
+    sidelight_width?: number | null;
+    sidelight_width2?: number | null;
     /** entity of the blind; "none" = none */
     cover?: string | null;
     name?: string | null;
 }
+
+export type DoorStyle =
+    | 'interior'
+    | 'front'
+    | 'front_glass'
+    | 'sidelight'
+    | 'sidelights'
+    | 'glass'
+    | 'sliding'
+    | 'passage';
 
 export interface FreeWall {
     id: string;
@@ -152,6 +172,72 @@ export interface BuildingSettings {
 export interface Building {
     floors: Floor[];
     settings: BuildingSettings;
+}
+
+const DOOR_STYLES: readonly string[] = [
+    'interior',
+    'front',
+    'front_glass',
+    'sidelight',
+    'sidelights',
+    'glass',
+    'sliding',
+    'passage',
+] satisfies DoorStyle[];
+
+/**
+ * The look a door is drawn with: its own, or the automatic one for its wall.
+ *
+ * @param o the door
+ * @param exterior it sits in an outer wall
+ */
+export function doorStyle(o: Pick<Opening, 'style'>, exterior: boolean): DoorStyle {
+    return o.style && DOOR_STYLES.includes(o.style) ? (o.style as DoorStyle) : exterior ? 'front' : 'interior';
+}
+
+/**
+ * Where the fixed glass beside the leaf of a front door sits along the opening (0 … W), and the span of the leaf.
+ *
+ * @param W width of the opening (m)
+ * @param style the look of the door
+ * @param hingeAtStart the leaf hangs at the start of the opening
+ * @param o the door
+ */
+export function sidelightLayout(
+    W: number,
+    style: DoorStyle,
+    hingeAtStart: boolean,
+    o: Pick<Opening, 'sidelight_hinge' | 'sidelight_width' | 'sidelight_width2'>,
+): { panels: Vec2[]; x0: number; x1: number } | null {
+    if (style !== 'sidelight' && style !== 'sidelights') {
+        return null;
+    }
+    const both = style === 'sidelights';
+    const total = W - 0.04;
+    const autoLeaf = Math.min(1.05, Math.max(0.6, total - (both ? 0.6 : 0.3)));
+    const autoSide = (total - autoLeaf) / (both ? 2 : 1);
+    let s1 = Math.max(0.1, o.sidelight_width ?? autoSide);
+    let s2 = both ? Math.max(0.1, o.sidelight_width2 ?? o.sidelight_width ?? autoSide) : 0;
+    const room = total - 0.5;
+    if (s1 + s2 > room) {
+        const k = Math.max(0, room) / (s1 + s2);
+        s1 *= k;
+        s2 *= k;
+    }
+    if (both) {
+        return {
+            panels: [
+                [0.02, 0.02 + s1],
+                [W - 0.02 - s2, W - 0.02],
+            ],
+            x0: 0.02 + s1,
+            x1: W - 0.02 - s2,
+        };
+    }
+    const atStart = hingeAtStart ? !!o.sidelight_hinge : !o.sidelight_hinge;
+    return atStart
+        ? { panels: [[0.02, 0.02 + s1]], x0: 0.02 + s1, x1: W - 0.02 }
+        : { panels: [[W - 0.02 - s1, W - 0.02]], x0: 0.02, x1: W - 0.02 - s1 };
 }
 
 export function signedArea(points: readonly Vec2[]): number {

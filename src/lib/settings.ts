@@ -100,7 +100,7 @@ export type Settings = {
     ownMirrors: MirrorSetting[];
     /** boxes of the user that let no sun through */
     obstacles: Obstacle[];
-    /** seconds between two looks at the sun */
+    /** seconds after which the sun is followed again; the sensors are looked at more often, see rhythm() */
     interval: number;
     /** distance of the points on a zone (cm) */
     grid: number;
@@ -133,6 +133,21 @@ export const DEFAULT_SETTINGS: Settings = {
     solidRailing: false,
     roofThickness: 25,
 };
+
+/** The sensors and the waiting times are looked at after this time at the latest (s). */
+const SENSORS_AT_LATEST = 60;
+
+/**
+ * How often the adapter does something: the sun is followed as often as it is set, the sensors and the waiting times
+ * are looked at in between if that is longer than a minute.
+ *
+ * @param interval seconds after which the sun is followed again
+ * @returns seconds between two steps, and with every how many of them the sun is followed
+ */
+export function rhythm(interval: number): { step: number; sunEvery: number } {
+    const sunEvery = Math.max(1, Math.ceil(interval / SENSORS_AT_LATEST));
+    return { step: interval / sunEvery, sunEvery };
+}
 
 type Json = Record<string, unknown>;
 const isRecord = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);

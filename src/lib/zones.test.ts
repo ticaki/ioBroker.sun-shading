@@ -3,7 +3,7 @@ import { readBuilding, readCovers, planChoices, PlanError } from './plan-read';
 import { buildScene } from './scene';
 import { ownMirror, trackedMirrors } from './mirrors';
 import { buildOwnScene, OWN_FLOOR, readOwnPlan } from './own-plan';
-import { readSettings, readZone, safeId } from './settings';
+import { readSettings, readZone, rhythm, safeId } from './settings';
 import { sunPosition, sunVector } from './sun';
 import { groundFloor, projectFile } from './test-house.test';
 import { pointsLight, zoneCorners, zoneLight, zonePoints, zoneWindows, type Zone } from './zones';
@@ -171,6 +171,18 @@ describe('plan-read', () => {
 });
 
 describe('settings', () => {
+    it('follows the sun as often as set and looks at the sensors every minute at the latest', () => {
+        expect(rhythm(10)).to.deep.equal({ step: 10, sunEvery: 1 });
+        expect(rhythm(60)).to.deep.equal({ step: 60, sunEvery: 1 });
+        expect(rhythm(90)).to.deep.equal({ step: 45, sunEvery: 2 });
+        expect(rhythm(300)).to.deep.equal({ step: 60, sunEvery: 5 });
+        for (let interval = 10; interval <= 3600; interval++) {
+            const { step, sunEvery } = rhythm(interval);
+            expect(step).to.be.at.most(60);
+            expect(step * sunEvery).to.be.closeTo(interval, 1e-9);
+        }
+    });
+
     it('gives defaults for an instance that was never configured', () => {
         const s = readSettings({});
         expect(s.zones).to.deep.equal([]);

@@ -8,7 +8,7 @@ import { zoneCorners, type Zone } from '../../src/lib/zones';
 import type { Patches, ZoneResult } from './light';
 import { COLORS } from './look';
 import { thin } from './sampling';
-import { ceilingMesh, panelMesh, polygonMesh, prismMesh, wallMesh } from './scene-mesh';
+import { ceilingMesh, leafMesh, panelMesh, polygonMesh, prismMesh, wallMesh } from './scene-mesh';
 
 /** solid = as it is, glass = see-through, hidden = not drawn */
 export type Shown = 'solid' | 'glass' | 'hidden';
@@ -44,6 +44,10 @@ export interface SceneViewProps {
     /** unit vector towards the sun; undefined while it is below the horizon or unknown */
     toSun?: V3;
     show: SceneShow;
+    /** the house in one dim grey, so that the light stands out */
+    spotlight: boolean;
+    /** doors between rooms count as open: their leaves are not drawn */
+    doorsOpen: boolean;
     dark: boolean;
     height: number;
     /** shown instead of the picture if the browser cannot draw it */
@@ -57,7 +61,7 @@ const CAMERA_REACH = 4;
 /** Most rays that are drawn from the points in the sun. */
 const MAX_RAYS = 60;
 
-type Layer = 'wall' | 'floor' | 'ceiling' | 'roof' | 'outdoor' | 'furniture' | 'obstacle';
+type Layer = 'wall' | 'door' | 'innerDoor' | 'floor' | 'ceiling' | 'roof' | 'outdoor' | 'furniture' | 'obstacle';
 
 function geometry(positions: number[]): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
@@ -168,6 +172,9 @@ function buildHouse(scene: Scene, house: THREE.Group, windows: THREE.Group, dark
     for (const p of scene.prisms) {
         if (p.kind === 'wall') {
             add('wall', p.floor, dark ? COLORS.wallDark : '#f2efe9', wallMesh(p));
+            for (const h of p.wall?.holes ?? []) {
+                add(p.wall?.exterior ? 'door' : 'innerDoor', p.floor, COLORS.door, leafMesh(p, h));
+            }
         } else if (p.kind === 'ceiling') {
             add('ceiling', p.floor, COLORS.ceiling, ceilingMesh(p));
         } else if (p.kind === 'floor') {
@@ -191,21 +198,27 @@ function buildHouse(scene: Scene, house: THREE.Group, windows: THREE.Group, dark
         add('furniture', f.floor, COLORS.furniture, prismMesh(f.footprint, f.y0, f.y1));
     }
     for (const part of parts.values()) {
+        if (!part.positions.length) {
+            continue;
+        }
         const g = geometry(part.positions);
         const mesh = new THREE.Mesh(g, material(part.color));
-        mesh.userData = { layer: part.layer, floor: part.floor };
+        mesh.userData = { layer: part.layer, floor: part.floor, color: part.color };
         house.add(mesh);
         if (part.layer === 'wall' || part.layer === 'roof') {
             const lines = new THREE.LineSegments(
                 new THREE.EdgesGeometry(g, 30),
                 new THREE.LineBasicMaterial({ color: dark ? '#111' : '#555', transparent: true, opacity: 0.5 }),
             );
-            lines.userData = { layer: part.layer, floor: part.floor, lines: true };
+            lines.userData = { layer: part.layer, floor: part.floor, lines: true, color: dark ? '#111' : '#555' };
             house.add(lines);
         }
     }
     for (const w of scene.windows) {
-        const mesh = new THREE.Mesh(geometry(polygonMesh(w.outline)), material(COLORS.window, 0.35));
+        const mesh = new THREE.Mesh(
+            geometry((w.panes ?? [w.outline]).flatMap(polygonMesh)),
+            material(COLORS.window, 0.35),
+        );
         mesh.userData = { window: w.key, floor: w.floor, roof: w.roof };
         mesh.renderOrder = 2;
         windows.add(mesh);
@@ -225,6 +238,7 @@ export default function SceneView(props: SceneViewProps): React.JSX.Element {
         world: THREE.Scene;
         house: THREE.Group;
         windows: THREE.Group;
+        sky: THREE.HemisphereLight;
         live: THREE.Group;
         sunLight: THREE.DirectionalLight;
         draw: () => void;
@@ -252,7 +266,8 @@ export default function SceneView(props: SceneViewProps): React.JSX.Element {
         controls.maxPolarAngle = Math.PI * 0.95;
         const [house, windows, live] = [0, 1, 2].map(() => new THREE.Group());
         world.add(house, windows, live);
-        world.add(new THREE.HemisphereLight('#ffffff', '#777777', 1.6));
+        const sky = new THREE.HemisphereLight('#ffffff', '#777777', 1.6);
+        world.add(sky);
         const sunLight = new THREE.DirectionalLight('#ffffff', 1.4);
         world.add(sunLight, sunLight.target);
         let pending = 0;
@@ -280,6 +295,7 @@ export default function SceneView(props: SceneViewProps): React.JSX.Element {
             world,
             house,
             windows,
+            sky,
             live,
             sunLight,
             draw,
@@ -340,23 +356,36 @@ export default function SceneView(props: SceneViewProps): React.JSX.Element {
         const how = (layer: Layer): Shown =>
             layer === 'roof' ? show.roof : layer === 'ceiling' ? show.ceilings : 'solid';
         for (const o of t.house.children) {
-            const { layer, floor, lines } = o.userData as { layer: Layer; floor?: string; lines?: boolean };
+            const { layer, floor, lines, color } = o.userData as {
+                layer: Layer;
+                floor?: string;
+                lines?: boolean;
+                color?: string;
+            };
             const shown = how(layer);
             o.visible =
                 shown !== 'hidden' &&
                 !(floor !== undefined && hidden.has(floor)) &&
-                (layer !== 'furniture' || show.furniture);
-            const m = (o as THREE.Mesh).material as THREE.Material;
+                (layer !== 'furniture' || show.furniture) &&
+                (layer !== 'innerDoor' || !props.doorsOpen);
+            const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial;
+            if (color) {
+                // an obstacle keeps its colour: the user put it there to see what it does to the light
+                m.color.set(
+                    !props.spotlight || layer === 'obstacle' ? color : lines ? COLORS.dimEdge : COLORS.dimHouse,
+                );
+            }
+            const dim = props.spotlight ? 0.35 : 1;
             const opacity = lines
                 ? shown === 'glass'
-                    ? 0.25
+                    ? 0.25 * dim
                     : 0.5
                 : layer === 'furniture'
-                  ? 0.55
+                  ? 0.55 * dim
                   : layer === 'obstacle'
                     ? 0.8
                     : shown === 'glass'
-                      ? 0.22
+                      ? 0.22 * dim
                       : 1;
             m.transparent = opacity < 1;
             m.opacity = opacity;
@@ -366,9 +395,12 @@ export default function SceneView(props: SceneViewProps): React.JSX.Element {
         for (const o of t.windows.children) {
             const { floor, roof } = o.userData as { floor?: string; roof: boolean };
             o.visible = roof ? show.roof !== 'hidden' : !(floor !== undefined && hidden.has(floor));
+            // the light seen through the glass keeps its colour
+            ((o as THREE.Mesh).material as THREE.Material).opacity = props.spotlight ? 0.15 : 0.35;
         }
+        t.sky.intensity = props.spotlight ? 1.2 : 1.6;
         t.draw();
-    }, [scene, show, props.dark]);
+    }, [scene, show, props.dark, props.spotlight, props.doorsOpen]);
 
     // zones, sun and rays: whenever something moves
     React.useEffect(() => {
@@ -487,25 +519,40 @@ export default function SceneView(props: SceneViewProps): React.JSX.Element {
                 }
                 const g = new THREE.BufferGeometry();
                 g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-                const patch = new THREE.Mesh(
-                    g,
-                    new THREE.MeshBasicMaterial({
-                        color,
-                        side: THREE.DoubleSide,
-                        transparent: true,
-                        opacity,
-                        depthWrite: false,
-                    }),
-                );
-                patch.renderOrder = 1;
-                t.live.add(patch);
+                const add = (how: Partial<THREE.MeshBasicMaterialParameters>): void => {
+                    const patch = new THREE.Mesh(
+                        g,
+                        new THREE.MeshBasicMaterial({
+                            color,
+                            side: THREE.DoubleSide,
+                            transparent: true,
+                            opacity,
+                            depthWrite: false,
+                            ...how,
+                        }),
+                    );
+                    patch.renderOrder = 1;
+                    t.live.add(patch);
+                };
+                add({});
+                if (props.spotlight) {
+                    // what a wall or a floor hides shimmers through it
+                    add({ opacity: 0.22, depthFunc: THREE.GreaterDepth });
+                }
             };
-            lay(props.patches.byFloor, COLORS.patch, 0.8, 0.015);
+            const strong = props.spotlight;
+            lay(props.patches.byFloor, strong ? COLORS.patchStrong : COLORS.patch, strong ? 1 : 0.8, 0.015);
             // what a mirror throws on lies over the direct light: paler, cooler, a little less dense
-            lay(props.patches.mirrored, COLORS.patchMirror, 0.7, 0.025);
+            lay(
+                props.patches.mirrored,
+                strong ? COLORS.patchMirrorStrong : COLORS.patchMirror,
+                strong ? 0.85 : 0.7,
+                0.025,
+            );
         }
-        // a round arrow outside every window the sun comes through, stronger where it brings a blind down
-        for (const w of props.toSun ? scene.windows : []) {
+        // a round arrow outside every opening the sun comes through, stronger where it brings a blind down
+        const openings = [...scene.windows, ...scene.passages.map(p => ({ ...p, roof: false }))];
+        for (const w of props.toSun ? openings : []) {
             const hot = props.hotWindows.has(w.key);
             const shown = w.roof ? show.roof !== 'hidden' : !(w.floor !== undefined && hidden.has(w.floor));
             if (!props.toSun || !shown || !(hot || props.litWindows.has(w.key)) || !w.outline.length) {
@@ -596,7 +643,7 @@ export default function SceneView(props: SceneViewProps): React.JSX.Element {
             disc.renderOrder = -1;
             t.live.add(disc);
             t.sunLight.position.copy(at);
-            t.sunLight.intensity = 1.6;
+            t.sunLight.intensity = props.spotlight ? 0.5 : 1.6;
         } else {
             t.sunLight.position.set(t.centre.x, t.centre.y + t.radius * 2, t.centre.z);
             t.sunLight.intensity = 0.5;
@@ -614,6 +661,7 @@ export default function SceneView(props: SceneViewProps): React.JSX.Element {
         props.hotZones,
         props.toSun,
         props.mirrors,
+        props.spotlight,
         show,
     ]);
 
@@ -626,7 +674,11 @@ export default function SceneView(props: SceneViewProps): React.JSX.Element {
                 width: '100%',
                 height: props.height,
                 overflow: 'hidden',
-                background: props.dark ? 'linear-gradient(#263238, #37474f)' : 'linear-gradient(#cfe8fb, #f3f6f8)',
+                background: props.spotlight
+                    ? COLORS.dimSky
+                    : props.dark
+                      ? 'linear-gradient(#263238, #37474f)'
+                      : 'linear-gradient(#cfe8fb, #f3f6f8)',
                 '& canvas': { display: 'block' },
             }}
         >

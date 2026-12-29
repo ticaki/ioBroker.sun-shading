@@ -15,6 +15,8 @@ import {
 } from '@mui/material';
 import { Add, Delete } from '@mui/icons-material';
 import { DialogSelectID } from '@iobroker/gui-components';
+import { rhythm } from '../../src/lib/settings';
+import { formatNumber } from './look';
 import NumberInput from './NumberInput';
 import PlanComponent, { type PlanState } from './PlanComponent';
 import { changeSensor, isInverted, newSensor, sensorRows, sunlightState, type SensorRow } from './sensor-rows';
@@ -71,7 +73,8 @@ export default class SensorTable extends PlanComponent {
 
     renderItem(): React.JSX.Element {
         const t = this.tr;
-        const { rows } = this;
+        const { rows, language: lang } = this;
+        const { interval } = this.settings;
         const { scene } = this.house;
         const offered = this.own ? undefined : sunlightState(this.state.planData, this.settings.source.plan);
         const known = !!offered && rows.some(r => r.id === offered.id);
@@ -80,6 +83,16 @@ export default class SensorTable extends PlanComponent {
                 sx={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 1.5 }}
                 data-testid="shading-sensors"
             >
+                {/* the field for the interval stands right above */}
+                <Typography
+                    variant="body2"
+                    data-testid="sensor-pace"
+                >
+                    {t('sensorPace', {
+                        sun: formatNumber(interval, lang, 0),
+                        sensors: formatNumber(rhythm(interval).step, lang, 1),
+                    })}
+                </Typography>
                 <Typography variant="h6">{t('headerSensors')}</Typography>
                 <Typography
                     variant="body2"

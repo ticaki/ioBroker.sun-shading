@@ -20,7 +20,8 @@ care about: a sofa, a desk, a screen, a patch of floor.
 It takes the house from the 3D floor plan of the [3D Home](https://github.com/psychoschurik/ioBroker.home3d) adapter
 (home3d) and follows the rays of the sun through it. Outer and inner walls with the depth of their window reveals,
 floors and ceilings, the roof with its overhangs, roof windows, gable windows that follow the slope, and balconies all
-cast their shadow. Doors count as open unless you say otherwise; passages without a door always are.
+cast their shadow. Doors between rooms count as open unless you say otherwise; doors of glass always let the sun
+through, passages without a door are always open. See [Doors and passages](#doors-and-passages).
 
 Without home3d the adapter works with a plan of its own: draw the walls in the settings, put the windows into them
 and add slabs (a ceiling, a canopy, a balcony) with their heights.
@@ -38,7 +39,8 @@ and add slabs (a ceiling, a canopy, a balcony) with their heights.
    of that window goes to its sun protection position. When the sun is gone, it goes back to where it was.
 
 The settings show the house in 3D with the zones, the sun of now or of any day and time, and the rays that reach a
-zone, so you can see what the adapter sees.
+zone, so you can see what the adapter sees. Type a day and a time above the plan to go there; "Now"
+leads back. **Highlight the light** draws the house dim and grey: this shows best where the sun falls.
 
 ![Example: direct sunlight and sunlight by way of a mirror](img/example-mirror.png)
 
@@ -54,6 +56,8 @@ orange ones mark the windows that ask for sun protection.*
   from a sensor of your own or from a weather adapter. Usually one state decides for the whole house; a sensor can
   also be set for some windows only. Each has two limits. It agrees from the first one on and until the value has passed the second; with the first
   below the second it counts the other way round (a value that must stay low). All active sensors must agree.
+- **How often.** The sun is followed every 60 seconds; the settings can change that. Sensors and waiting times are
+  checked at the same pace, but every 60 seconds at the latest. It is counted from the start of the adapter.
 - **Height of the sun.** Below a minimum nothing is shaded.
 - **Waiting times.** The sun must lie on a zone for some minutes before the shutter moves, and be gone for some
   minutes before it moves back, so a passing cloud does not move it twice.
@@ -124,6 +128,21 @@ the rough guess ("the sun is somewhere in the south") that this adapter replaces
   sun touches a zone, `20` = from a fifth of the zone on. `share` knows nothing about your sensors.
 - This was set up after the documentation of shuttercontrol 3.0; the names of the fields may differ in other versions.
 
+### Doors and passages
+
+What a door does depends on how it is drawn in home3d ("Look" of the door) and on the wall it is in:
+
+| Door in home3d | In an outer wall | Between two rooms |
+| --- | --- | --- |
+| Glass door | lets the sun in, counts as a window | always lets the sun through |
+| Sliding door | lets the sun in, counts as a window | like a door without glass |
+| Front door with glass, with one or two sidelights | the sun comes in through the glass only, counts as a window | through the glass; all of it if doors count as open |
+| Door without glass | shut, no sun | open or shut, as set under "Doors count as open" |
+| Passage without a door | lets the sun in, but is no window | always open |
+
+A door that counts as a window is in the list of the shutters and has its own states, like every window. Through a
+passage the sun lies on a zone and is shown, but the zone asks for no shutter: there is none that could keep it out.
+
 ### Mirrors
 
 The adapter also follows the sun by way of mirrors: a zone a mirror throws the sun on asks for the shutter of the
@@ -169,6 +188,7 @@ The states of a window exist for every window of the plan, with or without a shu
 - Stairwells: a floor is closed over the whole area of its rooms.
 - Furniture of home3d casts no shadow; it is only drawn. The plan only says how large a piece is, not what shape it
   has. Put an obstacle where a piece keeps the sun off a zone.
+- Whether a door stands open: an outer door always counts as shut, a door between two rooms as you set it.
 - A mirror throws the sun on once: light from one mirror to another is not followed.
 - Whether a shutter is down already does not change the calculation: the adapter asks where the sun would fall.
 
@@ -183,6 +203,12 @@ Mastershort, Denis Haev, psychoschurik), so that the house is the one home3d dra
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (ticaki) "Highlight the light" above the plan and the 3D view: the house is drawn dim and grey, so that it is easy to see where the sun falls; in 3D the light behind walls shimmers through
+- (ticaki) Day and time of the sun can always be typed in above the plan, not only after "Choose time"
+- (ticaki) Doors with glass: a glass door or a sliding door in an outer wall counts as a window, a front door with glass or sidelights lets the sun in through its glass. These doors have the states of a window and can have a shutter. A glass door between two rooms lets the sun through when doors count as closed, too
+- (ticaki) A door in an outer wall always counts as shut; before, the sun shone through a closed front door if doors counted as open
+- (ticaki) The sun that comes in through a passage in an outer wall is shown in the plan and in 3D; shut doors are drawn
+- (ticaki) The interval in the settings only says how often the sun is followed; sensors and waiting times are checked every 60 seconds at the latest, also with a longer interval. The settings show both times
 - (ticaki) The plan in the settings can be zoomed and moved with two fingers on a phone or tablet
 - (ticaki) The windows with their blinds are shown as cards that open on screens the table does not fit on
 - (ticaki) The bar with the tabs of the settings leaves room for the buttons of the admin on small screens

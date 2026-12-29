@@ -36,6 +36,12 @@ export function clockText(minutes: number): string {
     return `${two(Math.floor(m / 60))}:${two(m % 60)}`;
 }
 
+/** Minutes since midnight of what a time field holds (hh:mm), or undefined while it is not complete. */
+export function clockMinutes(clock: string): number | undefined {
+    const m = /^(\d{2}):(\d{2})/.exec(clock);
+    return m && Number(m[1]) < 24 && Number(m[2]) < 60 ? Number(m[1]) * 60 + Number(m[2]) : undefined;
+}
+
 /** A coordinate as it is stored in the system settings, or undefined if none is set. */
 export function coordinate(v: unknown, limit: number): number | undefined {
     const n = typeof v === 'string' && v.trim() ? Number(v.replace(',', '.')) : v;

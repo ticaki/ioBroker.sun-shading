@@ -48,7 +48,7 @@ import type { Box as PlanBox, Point } from './plan-geometry';
 import PlanView from './PlanView';
 import { litShare } from './sampling';
 import SceneView, { type SceneShow, type Shown } from './SceneView';
-import { clockText, dayText, minutesOf, timeOf } from './sun-time';
+import { clockMinutes, clockText, dayText, minutesOf, timeOf } from './sun-time';
 import { windowLabel } from './WindowSelect';
 import { addZone, changeZone, duplicateZone, freeName } from './zone-edit';
 import ZoneForm from './ZoneForm';
@@ -167,7 +167,11 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
     const [now, setNow] = React.useState(() => Date.now());
     const [day, setDay] = React.useState(() => dayText(Date.now()));
     const [minutes, setMinutes] = React.useState(() => minutesOf(Date.now()));
+    /** the time field while nothing complete stands in it */
+    const [noClock, setNoClock] = React.useState(false);
     const [playing, setPlaying] = React.useState(false);
+    /** the house drawn dim, so that the light stands out */
+    const [spotlight, setSpotlight] = React.useState(false);
     const [results, setResults] = React.useState(EMPTY);
     const [patches, setPatches] = React.useState<Patches>();
 
@@ -233,6 +237,14 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
     }, [own]);
 
     const time = mode === 'now' ? now : (timeOf(day, minutes) ?? now);
+    // the fields always show the time the sun is drawn for; changing one of them goes there
+    const shownDay = mode === 'now' ? dayText(now) : day;
+    const shownMinutes = mode === 'now' ? minutesOf(now) : minutes;
+    const goTo = (toDay: string, toMinutes: number): void => {
+        setDay(toDay);
+        setMinutes(toMinutes);
+        setMode('pick');
+    };
     const sun = React.useMemo(
         () => props.position && sunPosition(time, props.position.latitude, props.position.longitude),
         [time, props.position],
@@ -637,9 +649,12 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
                     exclusive
                     value={mode}
                     onChange={(_e, v: 'now' | 'pick' | null) => {
-                        if (v) {
+                        if (v === 'pick') {
+                            goTo(shownDay, shownMinutes);
+                        } else if (v) {
                             setMode(v);
                             setPlaying(false);
+                            setNoClock(false);
                         }
                     }}
                 >
@@ -656,36 +671,55 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
                         {t('sunPick')}
                     </ToggleButton>
                 </ToggleButtonGroup>
-                {mode === 'pick' && (
-                    <>
-                        <TextField
-                            variant="standard"
-                            size="small"
-                            type="date"
-                            value={day}
-                            onChange={e => setDay(e.target.value)}
-                            slotProps={{ htmlInput: { 'data-testid': 'sun-day' } }}
-                        />
-                        <IconButton
-                            size="small"
-                            onClick={() => setPlaying(!playing)}
-                            data-testid="sun-play"
-                        >
-                            {playing ? <Pause /> : <PlayArrow />}
-                        </IconButton>
-                        <Slider
-                            sx={{ width: 260 }}
-                            min={0}
-                            max={1439}
-                            step={5}
-                            value={minutes}
-                            onChange={(_e, v) => setMinutes(v)}
-                            valueLabelDisplay="auto"
-                            valueLabelFormat={clockText}
-                            data-testid="sun-minutes"
-                        />
-                    </>
-                )}
+                <TextField
+                    variant="standard"
+                    size="small"
+                    type="date"
+                    label={t('sunDay')}
+                    sx={{ colorScheme: props.dark ? 'dark' : 'light' }}
+                    value={shownDay}
+                    onChange={e => goTo(e.target.value, shownMinutes)}
+                    slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'data-testid': 'sun-day' } }}
+                />
+                <TextField
+                    variant="standard"
+                    size="small"
+                    type="time"
+                    label={t('sunTime')}
+                    sx={{ colorScheme: props.dark ? 'dark' : 'light' }}
+                    value={noClock ? '' : clockText(shownMinutes)}
+                    onChange={e => {
+                        const at = clockMinutes(e.target.value);
+                        setNoClock(at === undefined);
+                        if (at !== undefined) {
+                            setPlaying(false);
+                            goTo(shownDay, at);
+                        }
+                    }}
+                    onBlur={() => setNoClock(false)}
+                    slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'data-testid': 'sun-time' } }}
+                />
+                <IconButton
+                    size="small"
+                    onClick={() => {
+                        goTo(shownDay, shownMinutes);
+                        setPlaying(!playing);
+                    }}
+                    data-testid="sun-play"
+                >
+                    {playing ? <Pause /> : <PlayArrow />}
+                </IconButton>
+                <Slider
+                    sx={{ width: 260 }}
+                    min={0}
+                    max={1439}
+                    step={5}
+                    value={shownMinutes}
+                    onChange={(_e, v) => goTo(shownDay, v)}
+                    valueLabelDisplay="auto"
+                    valueLabelFormat={clockText}
+                    data-testid="sun-minutes"
+                />
                 <Typography
                     variant="body2"
                     data-testid="sun-text"
@@ -719,6 +753,23 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
                         </Typography>
                     )
                 )}
+                <Tooltip
+                    title={t('spotlightHelp')}
+                    placement="top"
+                >
+                    <FormControlLabel
+                        sx={{ ml: 'auto', mr: 0 }}
+                        control={
+                            <Switch
+                                size="small"
+                                checked={spotlight}
+                                onChange={e => setSpotlight(e.target.checked)}
+                                slotProps={{ input: { 'data-testid': 'spotlight' } as object }}
+                            />
+                        }
+                        label={t('spotlight')}
+                    />
+                </Tooltip>
             </Paper>
 
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' }, gap: 2 }}>
@@ -790,6 +841,8 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
                         mirrorPatches={show.patches ? patches?.mirrored[floorId] : undefined}
                         litWindows={litWindows}
                         furniture={show.furniture}
+                        spotlight={spotlight}
+                        doorsOpen={settings.doorsOpen}
                         dark={props.dark}
                         height={VIEW_HEIGHT}
                         fit={fit}
@@ -852,6 +905,8 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
                         viewKey={`${viewKey}|${fit}`}
                         toSun={toSun}
                         show={sceneShow}
+                        spotlight={spotlight}
+                        doorsOpen={settings.doorsOpen}
                         dark={props.dark}
                         height={VIEW_HEIGHT}
                         noWebgl={t('sceneNoWebgl')}
@@ -901,8 +956,8 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
                     <Box sx={{ px: 1, pb: 1, display: 'flex', gap: 2, flexWrap: 'wrap' }}>
                         {(
                             [
-                                [COLORS.patch, 'legendPatch'],
-                                [COLORS.patchMirror, 'legendPatchMirror'],
+                                [spotlight ? COLORS.patchStrong : COLORS.patch, 'legendPatch'],
+                                [spotlight ? COLORS.patchMirrorStrong : COLORS.patchMirror, 'legendPatchMirror'],
                                 [COLORS.lit, 'legendLit'],
                                 [COLORS.litMirror, 'legendMirror'],
                                 [COLORS.shaded, 'legendShaded'],

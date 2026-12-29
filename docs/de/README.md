@@ -9,8 +9,9 @@ scheint, die dir wichtig ist: das Sofa, den Schreibtisch, den Bildschirm, ein St
 Dafür nimmt er das Haus aus dem 3D-Grundriss des Adapters [3D Home](https://github.com/psychoschurik/ioBroker.home3d)
 (home3d) und verfolgt die Sonnenstrahlen hindurch. Schatten werfen: Außen- und Innenwände mit der Tiefe ihrer
 Fensterlaibungen, Böden und Decken, das Dach mit seinen Überständen, Dachfenster, Giebelfenster, die der Dachschräge
-folgen, und Balkone. Türen gelten als offen, solange du es nicht anders einstellst; Durchgänge ohne Tür sind immer
-offen.
+folgen, und Balkone. Türen zwischen Räumen gelten als offen, solange du es nicht anders einstellst; Glastüren lassen
+die Sonne immer durch, Durchgänge ohne Tür sind immer offen. Mehr dazu unter
+[Türen und Durchgänge](#türen-und-durchgänge).
 
 Ohne home3d geht es auch: Dann zeichnest du in den Einstellungen einen einfachen eigenen Plan – Wände, Fenster darin
 und Platten (Decke, Vordach, Balkon) mit ihren Höhen.
@@ -30,7 +31,9 @@ und Platten (Decke, Vordach, Balkon) mit ihren Höhen.
    zurück, wo er vorher stand.
 
 Die Einstellungen zeigen das Haus in 3D mit den Zonen, der Sonne von jetzt oder von einem beliebigen Tag und einer
-beliebigen Uhrzeit und den Strahlen, die eine Zone erreichen. So siehst du, was der Adapter sieht.
+beliebigen Uhrzeit und den Strahlen, die eine Zone erreichen. So siehst du, was der Adapter sieht. Trage über dem Plan
+Tag und Uhrzeit ein, um dorthin zu springen; „Jetzt“ führt zurück. **Licht hervorheben** zeichnet das Haus blass und
+grau: Dann ist am besten zu erkennen, wohin die Sonne fällt.
 
 ![Beispiel: direktes Sonnenlicht und Sonnenlicht über einen Spiegel](../../img/example-mirror.png)
 
@@ -47,6 +50,9 @@ einfällt; orange markiert die Fenster, die Sonnenschutz verlangen.*
   Sensor kann aber auch nur für einzelne Fenster gelten. Jeder Sensor hat zwei Grenzen: Er stimmt ab der ersten zu
   und so lange, bis der Wert die zweite unterschritten hat. Ist die erste Grenze kleiner als die zweite, zählt er
   andersherum (ein Wert, der niedrig bleiben muss, zum Beispiel Wind). Alle aktiven Sensoren müssen zustimmen.
+- **Takt.** Alle 60 Sekunden wird neu verfolgt, wohin die Sonne fällt; das lässt sich in den Einstellungen ändern.
+  Sensoren und Wartezeiten werden im selben Takt geprüft, spätestens aber alle 60 Sekunden. Gezählt wird ab dem Start
+  des Adapters.
 - **Sonnenhöhe.** Unter einer Mindesthöhe wird nicht beschattet.
 - **Wartezeiten.** Die Sonne muss einige Minuten auf einer Zone liegen, bevor der Rollladen fährt, und einige Minuten
   weg sein, bevor er zurückfährt. So bewegt eine vorbeiziehende Wolke ihn nicht zweimal.
@@ -124,6 +130,22 @@ steht irgendwo im Süden“), die dieser Adapter durch das Verfolgen der Strahle
   von einer Zone Sonne bekommt, `20` = ab einem Fünftel der Zone. `share` weiß nichts von deinen Sensoren.
 - Die Anleitung folgt der Dokumentation von shuttercontrol 3.0; in anderen Versionen können die Felder anders heißen.
 
+## Türen und Durchgänge
+
+Was eine Tür tut, hängt davon ab, wie sie in home3d gezeichnet ist (Aussehen der Tür) und in welcher Wand sie sitzt:
+
+| Tür in home3d | In einer Außenwand | Zwischen zwei Räumen |
+| --- | --- | --- |
+| Glastür | lässt die Sonne herein, zählt als Fenster | lässt die Sonne immer durch |
+| Schiebetür | lässt die Sonne herein, zählt als Fenster | wie eine Tür ohne Glas |
+| Haustür mit Glas, mit einem oder zwei Seitenteilen | die Sonne kommt nur durch das Glas, zählt als Fenster | durch das Glas; ganz offen, wenn Türen als offen gelten |
+| Tür ohne Glas | geschlossen, keine Sonne | offen oder zu, je nach „Türen gelten als offen“ |
+| Durchgang ohne Tür | lässt die Sonne herein, ist aber kein Fenster | immer offen |
+
+Eine Tür, die als Fenster zählt, steht in der Liste der Rollläden und hat eigene States wie jedes Fenster. Durch einen
+Durchgang liegt die Sonne auf einer Zone und wird angezeigt, die Zone verlangt aber keinen Rollladen: Es gibt dort
+keinen, der sie abhalten könnte.
+
 ## Spiegel
 
 Der Adapter verfolgt die Sonne auch über Spiegel: Wirft ein Spiegel die Sonne auf eine Zone, verlangt die Zone den
@@ -172,5 +194,7 @@ Die States eines Fensters gibt es für jedes Fenster des Plans, mit oder ohne Ro
 - Treppenlöcher: Eine Etage ist über die ganze Fläche ihrer Räume geschlossen.
 - Möbel aus home3d werfen keinen Schatten; sie werden nur gezeichnet. Der Plan sagt nur, wie groß ein Möbel ist, nicht
   welche Form es hat. Setze ein Hindernis, wo ein Möbel die Sonne von einer Zone abhält.
+- Ob eine Tür gerade offen steht: Eine Außentür gilt immer als geschlossen, eine Tür zwischen zwei Räumen so, wie du
+  es eingestellt hast.
 - Ein Spiegel wirft die Sonne einmal weiter: Licht von einem Spiegel zum nächsten wird nicht verfolgt.
 - Ob ein Rollladen schon unten ist, ändert die Rechnung nicht: Der Adapter fragt, wohin die Sonne fallen würde.

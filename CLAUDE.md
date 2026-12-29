@@ -23,7 +23,9 @@ Decisions of the author that shape everything:
 
 ## Layout
 
-- `src/main.ts` – the adapter: reads the settings and the plan, looks at the sun in an interval, writes the states.
+- `src/main.ts` – the adapter: reads the settings and the plan, follows the sun in an interval, looks at the
+  sensors and the waiting times in between (`rhythm()`: every 60 s at the latest), writes the states. The timer counts
+  from the start of the adapter, on purpose: no cron, the full minute stays free.
 - `src/lib/` – pure logic without ioBroker, **also imported by the admin page in the browser** (`../../src/lib/…`),
   so both compute the same. Nothing in here may depend on Node or on adapter-core.
   - `plan-read.ts` – reads and checks a project file of home3d (`<project>/data.json` in the files of `home3d.0`).
@@ -31,6 +33,7 @@ Decisions of the author that shape everything:
   - `own-plan.ts` – the plan without home3d (walls, windows, slabs on the one floor `own`).
   - `scene.ts` – the house as bodies: `prisms` (upright bodies over a polygon: walls, floors, ceilings, balconies,
     slabs) and `panels` (flat pieces of roof and gable with holes for roof windows), plus `windows`, `mirrors`.
+  - `doors.ts` – the leaf of a shut door and its glass, with the sizes home3d draws (`viewer/openings.ts` there).
   - `trace.ts` – `trace()` (is a point lit, through which windows), `traceMirror()` (one bounce), `landing()` (where
     a ray lands, for drawing).
   - `zones.ts` – points on the boxes of the user and what the sun does on them.
@@ -52,7 +55,10 @@ Decisions of the author that shape everything:
   clockwise from "up" in the plan; `sunVector()` turns the sun into these coordinates.
 - A window has the key `<floor id>/<opening id>`, a roof window `roof/<id>`, a mirror of home3d
   `<floor id>/<furniture id>`, a mirror of the user `own/<id>`.
-- Doors count as open by default (option), passages without a door always are.
+- Doors between rooms count as open by default (option), passages without a door always are, doors of glass always let
+  the sun through. A door in an outer wall is always shut: a glass or sliding door there is a window, a front door
+  lets the sun in through the panes in and beside its leaf (`doors.ts`) and is a window by them. A passage in an outer
+  wall is in `scene.passages`: the sun comes in, but there is no key to ask a blind for.
 - A floor fills the space down to the rooms below and its outer walls reach down with it: the plans leave a gap
   between the floors that must not show and must let no ray through.
 - Mirrors throw the sun on **once**. No mirror in mirror, also not as an option.

@@ -23,6 +23,7 @@ __export(settings_exports, {
   readObstacle: () => readObstacle,
   readSettings: () => readSettings,
   readZone: () => readZone,
+  rhythm: () => rhythm,
   safeId: () => safeId
 });
 module.exports = __toCommonJS(settings_exports);
@@ -49,6 +50,11 @@ const DEFAULT_SETTINGS = {
   solidRailing: false,
   roofThickness: 25
 };
+const SENSORS_AT_LATEST = 60;
+function rhythm(interval) {
+  const sunEvery = Math.max(1, Math.ceil(interval / SENSORS_AT_LATEST));
+  return { step: interval / sunEvery, sunEvery };
+}
 const isRecord = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 const text = (v, fallback = "") => typeof v === "string" ? v.slice(0, 300) : fallback;
 function number(v, fallback, min = -1e6, max = 1e6) {
@@ -215,6 +221,7 @@ function readSettings(native) {
   readObstacle,
   readSettings,
   readZone,
+  rhythm,
   safeId
 });
 //# sourceMappingURL=settings.js.map

@@ -25,6 +25,7 @@ __export(scene_exports, {
 });
 module.exports = __toCommonJS(scene_exports);
 var import_model = require("./home3d/model");
+var import_doors = require("./doors");
 var import_walls = require("./home3d/walls");
 var import_roof_sections = require("./home3d/roof-sections");
 const DEFAULT_SCENE_OPTIONS = { roofThickness: 0.25, atticCeiling: true, solidRailing: false };
@@ -464,31 +465,47 @@ function buildFloor(b, floor, opt, scene) {
     const len = Math.hypot(wall.b[0] - wall.a[0], wall.b[1] - wall.a[1]);
     const width = Math.min(o.width, len);
     const s0 = Math.max(0, Math.min(len - width, hit.s - width / 2));
-    const kind = o.type === "window" ? "window" : o.type === "garage" ? "garage" : o.style === "passage" ? "passage" : "door";
+    const style = o.type === "door" ? (0, import_model.doorStyle)(o, wall.exterior) : void 0;
+    const glazed = style === "glass" || style === "sliding" && wall.exterior;
+    const kind = o.type === "window" || glazed && wall.exterior ? "window" : o.type === "garage" ? "garage" : style === "passage" || glazed ? "passage" : "door";
     const key = `${floor.id}/${o.id}`;
     const y0 = floor.elevation + Math.max(0, o.sill);
     const y1 = floor.elevation + Math.max(0, o.sill) + o.height;
-    shape.holes.push({ key, kind, s0, s1: s0 + width, y0, y1 });
-    if (kind !== "window") {
+    const hole = { key, kind, s0, s1: s0 + width, y0, y1 };
+    if (kind === "door" && style) {
+      hole.leaf = (0, import_doors.doorLeaf)(o, style, { wall, room: host.room, s0, width, floor: floor.elevation, y1 });
+    }
+    shape.holes.push(hole);
+    const glass = wall.exterior ? hole.leaf?.glass ?? [] : [];
+    const open = kind === "passage" && wall.exterior;
+    if (kind !== "window" && !glass.length && !open) {
       continue;
     }
     const room = rooms.find((r) => r.id === o.room_id);
-    const d = (wall.left - wall.right) / 2;
-    const at = (s, y) => [
+    const at = (s, y, d) => [
       wall.a[0] + shape.ax[0] * s - shape.ax[1] * d,
       y,
       wall.a[1] + shape.ax[1] * s + shape.ax[0] * d
     ];
-    const topAt = (s) => Math.min(
-      y1,
+    const topAt = (s, y) => Math.min(
+      y,
       shape.top[1][Math.max(0, Math.min(shape.top[1].length - 1, Math.round((s - shape.s0) / shape.step)))]
     );
-    const n = Math.max(1, Math.ceil(width / 0.1));
-    const upper = [];
-    for (let i = n; i >= 0; i--) {
-      const s = s0 + width * i / n;
-      upper.push(at(s, Math.max(y0, topAt(s))));
+    const pane = (from, to, low, high, d) => {
+      const n = Math.max(1, Math.ceil((to - from) / 0.1));
+      const upper = [];
+      for (let i = n; i >= 0; i--) {
+        const s = from + (to - from) * i / n;
+        upper.push(at(s, Math.max(low, topAt(s, high)), d));
+      }
+      return [at(from, low, d), at(to, low, d), ...upper];
+    };
+    const outline = pane(s0, s0 + width, y0, y1, (wall.left - wall.right) / 2);
+    if (open) {
+      scene.passages.push({ key, floor: floor.id, outline });
+      continue;
     }
+    const leaf = hole.leaf;
     scene.windows.push({
       key,
       id: o.id,
@@ -499,7 +516,8 @@ function buildFloor(b, floor, opt, scene) {
       roof: false,
       exterior: wall.exterior,
       cover: o.cover && o.cover !== "none" ? o.cover : void 0,
-      outline: [at(s0, y0), at(s0 + width, y0), ...upper]
+      outline,
+      ...leaf && { panes: glass.map((g) => pane(g.s0, g.s1, g.y0, g.y1, (leaf.d0 + leaf.d1) / 2)) }
     });
   }
   for (const room of rooms) {
@@ -622,6 +640,7 @@ function buildScene(building, options = {}) {
     prisms: [],
     panels: [],
     windows: [],
+    passages: [],
     furniture: [],
     mirrors: [],
     floors: b.floors.filter((f) => f.rooms.some((r) => r.points.length >= 3)).sort((p, q) => p.elevation - q.elevation).map((f) => ({

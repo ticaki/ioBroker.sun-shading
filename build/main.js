@@ -50,6 +50,8 @@ class SunShading extends utils.Adapter {
   agrees = /* @__PURE__ */ new Map();
   mirrors = [];
   values = /* @__PURE__ */ new Map();
+  /** undefined = the sun is followed anew with the next look */
+  sunLook;
   timer;
   retry;
   watched;
@@ -121,7 +123,14 @@ class SunShading extends utils.Adapter {
       this.log.warn("The plan is empty yet: open the settings of this instance and draw the walls.");
     }
     await this.loadPlan();
-    this.timer = this.setInterval(() => void this.look(), this.settings.interval * 1e3);
+    const { step, sunEvery } = (0, import_settings.rhythm)(this.settings.interval);
+    let steps = 0;
+    this.timer = this.setInterval(() => {
+      if (++steps % sunEvery === 0) {
+        this.sunLook = void 0;
+      }
+      void this.look();
+    }, step * 1e3);
     await this.look();
   }
   /** The states of the zones and windows as they are configured; those of removed ones are deleted. */
@@ -312,6 +321,7 @@ class SunShading extends utils.Adapter {
         }
       }
       this.scene = scene;
+      this.sunLook = void 0;
       this.log.info(
         `Plan of ${kind === "own" ? "the settings" : `${instance}/${project}`} read: ${scene.floors.length} floors, ${scene.windows.length} windows, ${this.points.size} zones, ${this.mirrors.length} mirrors, ${scene.prisms.filter((p) => p.kind === "obstacle").length} obstacles.`
       );
@@ -348,46 +358,59 @@ class SunShading extends utils.Adapter {
       }
     });
   }
-  /** One look at the sun: where it lies, which windows it comes through, and what the blinds do. */
+  /**
+   * Follows the sun to the zones and shows what it does there.
+   *
+   * @param scene the house
+   * @param place where the house stands
+   * @param place.latitude its latitude
+   * @param place.longitude its longitude
+   */
+  async followSun(scene, place) {
+    const settings = this.settings;
+    const sun = (0, import_sun.sunPosition)(Date.now(), place.latitude, place.longitude);
+    const toSun = (0, import_sun.sunVector)(sun, scene.north);
+    const up = sun.elevation >= settings.minElevation;
+    const found = { up, needed: /* @__PURE__ */ new Set(), shares: /* @__PURE__ */ new Map() };
+    this.sunLook = found;
+    await this.setStateChangedAsync("sun.azimuth", Math.round(sun.azimuth * 10) / 10, true);
+    await this.setStateChangedAsync("sun.elevation", Math.round(sun.elevation * 10) / 10, true);
+    for (const zone of settings.zones) {
+      const points = this.points.get(zone.id);
+      if (!points) {
+        continue;
+      }
+      const light = up && zone.enabled ? (0, import_zones.zoneLight)(scene, points, toSun, { doorsOpen: settings.doorsOpen, mirrors: this.mirrors }) : { facing: 0, lit: 0, byWindow: {}, open: 0 };
+      const windows = (0, import_zones.zoneWindows)(zone, light);
+      for (const [key, count] of Object.entries(light.byWindow)) {
+        if (!zone.windows.length || zone.windows.includes(key)) {
+          found.shares.set(key, Math.max(found.shares.get(key) ?? 0, count / light.facing * 100));
+        }
+      }
+      for (const key of windows) {
+        found.needed.add(key);
+      }
+      const id = `zones.${zone.id}`;
+      await this.setStateChangedAsync(`${id}.sunlit`, windows.length > 0, true);
+      await this.setStateChangedAsync(
+        `${id}.share`,
+        light.facing ? Math.round(light.lit / light.facing * 100) : 0,
+        true
+      );
+      await this.setStateChangedAsync(`${id}.windows`, JSON.stringify(windows), true);
+    }
+    return found;
+  }
+  /** One look: where the sun lies, if it is time to follow it again, what the sensors say and what the blinds do. */
   async look() {
     if (this.busy || this.unloaded || !this.scene || !this.place) {
       return;
     }
     this.busy = true;
     try {
+      const { up, needed, shares } = this.sunLook ?? await this.followSun(this.scene, this.place);
       const now = Date.now();
       const settings = this.settings;
-      const sun = (0, import_sun.sunPosition)(now, this.place.latitude, this.place.longitude);
-      await this.setStateChangedAsync("sun.azimuth", Math.round(sun.azimuth * 10) / 10, true);
-      await this.setStateChangedAsync("sun.elevation", Math.round(sun.elevation * 10) / 10, true);
-      const toSun = (0, import_sun.sunVector)(sun, this.scene.north);
-      const up = sun.elevation >= settings.minElevation;
-      const needed = /* @__PURE__ */ new Set();
-      const shares = /* @__PURE__ */ new Map();
-      for (const zone of settings.zones) {
-        const points = this.points.get(zone.id);
-        if (!points) {
-          continue;
-        }
-        const light = up && zone.enabled ? (0, import_zones.zoneLight)(this.scene, points, toSun, { doorsOpen: settings.doorsOpen, mirrors: this.mirrors }) : { facing: 0, lit: 0, byWindow: {}, open: 0 };
-        const windows = (0, import_zones.zoneWindows)(zone, light);
-        for (const [key, count] of Object.entries(light.byWindow)) {
-          if (!zone.windows.length || zone.windows.includes(key)) {
-            shares.set(key, Math.max(shares.get(key) ?? 0, count / light.facing * 100));
-          }
-        }
-        for (const key of windows) {
-          needed.add(key);
-        }
-        const id = `zones.${zone.id}`;
-        await this.setStateChangedAsync(`${id}.sunlit`, windows.length > 0, true);
-        await this.setStateChangedAsync(
-          `${id}.share`,
-          light.facing ? Math.round(light.lit / light.facing * 100) : 0,
-          true
-        );
-        await this.setStateChangedAsync(`${id}.windows`, JSON.stringify(windows), true);
-      }
       for (const shutter of this.shutters) {
         const sunlit = shutter.windows.some((key) => needed.has(key));
         const sensors = settings.sensors.every(
@@ -439,6 +462,7 @@ class SunShading extends utils.Adapter {
         await this.setState("info.shutters", text, true);
       }
     } catch (e) {
+      this.sunLook = void 0;
       this.log.error(`Looking at the sun failed: ${e?.stack || e}`);
     } finally {
       this.busy = false;

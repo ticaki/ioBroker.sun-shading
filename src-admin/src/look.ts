@@ -11,6 +11,8 @@ export const COLORS = {
     hedge: '#5f8f4e',
     furniture: '#a58b6f',
     window: '#4aa3df',
+    /** leaf of a door that is shut */
+    door: '#a1887f',
     /** arrow at a window the sun comes through, and at one that brings its blind down */
     arrow: '#ffc400',
     windowHot: '#ff6d00',
@@ -24,6 +26,13 @@ export const COLORS = {
     patch: '#ffe866',
     /** sun a mirror throws onto floors and walls: paler and cooler, like the rays of a mirror */
     patchMirror: '#c4f6fb',
+    /** the same two with the light set off from the house: strong, on a house that is all grey */
+    patchStrong: '#ffc400',
+    patchMirrorStrong: '#26d9f0',
+    /** the house, and what is behind it, with the light set off */
+    dimHouse: '#7b8791',
+    dimEdge: '#aab6c0',
+    dimSky: '#1d2328',
     litMirror: '#00e5ff',
     shaded: '#37474f',
     ray: '#ffb300',

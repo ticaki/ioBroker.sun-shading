@@ -80,7 +80,7 @@ export type Patches = {
     byFloor: Record<string, PatchPiece[]>;
     /** the pieces a mirror throws it onto, by floor */
     mirrored: Record<string, PatchPiece[]>;
-    /** keys of the windows it comes through */
+    /** keys of the windows and passages it comes through */
     windows: string[];
     /** how many rays were followed for it, and how many of them for the mirrors */
     rays: number;
@@ -106,7 +106,19 @@ export type PatchOptions = {
 };
 
 /**
- * Follows the light of every window into the house, and what the mirrors throw on, to show where it lies. The zones
+ * Every pane and passage the sun can come in by, a front door with a pane on either side of its leaf with both.
+ *
+ * @param scene the house
+ */
+export function sunOpenings(scene: Pick<Scene, 'windows' | 'passages'>): { key: string; outline: V3[] }[] {
+    return [
+        ...scene.windows.flatMap(w => (w.panes ?? [w.outline]).map(outline => ({ key: w.key, outline }))),
+        ...scene.passages,
+    ];
+}
+
+/**
+ * Follows the light of every window and passage into the house, and what the mirrors throw on, to show where it lies. The zones
  * do not matter here.
  *
  * @param scene the house
@@ -119,15 +131,16 @@ export function computePatches(scene: Scene, toSun: V3, options: PatchOptions): 
     }
     const inwards: V3 = [-toSun[0], -toSun[1], -toSun[2]];
     const how = { doorsOpen: options.doorsOpen };
+    const openings = sunOpenings(scene);
     const { pieces, rays } = sunPieces(
-        scene.windows,
+        openings,
         inwards,
         {
             // the sun must reach the opening from outside: past the overhang, the balcony, the reveal
             blocked: p => trace(scene, p, toSun, how).blocked,
             landing: p => landing(scene, p, inwards, how),
         },
-        { ...options, grid: patchGrid(scene.windows, options.grid, options.maxCells) },
+        { ...options, grid: patchGrid(openings, options.grid, options.maxCells) },
     );
     const lit = new Set(pieces.map(p => p.window));
     // one bounce and no more: the light of a mirror is followed like that of a window, without any mirror
@@ -143,7 +156,7 @@ export function computePatches(scene: Scene, toSun: V3, options: PatchOptions): 
     return {
         byFloor: piecesByFloor(pieces, scene.floors),
         mirrored: piecesByFloor(thrown.pieces, scene.floors),
-        windows: scene.windows.filter((_w, i) => lit.has(i)).map(w => w.key),
+        windows: [...new Set(openings.filter((_o, i) => lit.has(i)).map(o => o.key))],
         rays: rays + thrown.rays,
         mirrorRays: thrown.rays,
     };

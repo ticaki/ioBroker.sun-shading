@@ -18,11 +18,55 @@ var __copyProps = (to, from, except, desc) => {
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 var model_exports = {};
 __export(model_exports, {
+  doorStyle: () => doorStyle,
   pointInPolygon: () => pointInPolygon,
   polygonArea: () => polygonArea,
+  sidelightLayout: () => sidelightLayout,
   signedArea: () => signedArea
 });
 module.exports = __toCommonJS(model_exports);
+const DOOR_STYLES = [
+  "interior",
+  "front",
+  "front_glass",
+  "sidelight",
+  "sidelights",
+  "glass",
+  "sliding",
+  "passage"
+];
+function doorStyle(o, exterior) {
+  return o.style && DOOR_STYLES.includes(o.style) ? o.style : exterior ? "front" : "interior";
+}
+function sidelightLayout(W, style, hingeAtStart, o) {
+  if (style !== "sidelight" && style !== "sidelights") {
+    return null;
+  }
+  const both = style === "sidelights";
+  const total = W - 0.04;
+  const autoLeaf = Math.min(1.05, Math.max(0.6, total - (both ? 0.6 : 0.3)));
+  const autoSide = (total - autoLeaf) / (both ? 2 : 1);
+  let s1 = Math.max(0.1, o.sidelight_width ?? autoSide);
+  let s2 = both ? Math.max(0.1, o.sidelight_width2 ?? o.sidelight_width ?? autoSide) : 0;
+  const room = total - 0.5;
+  if (s1 + s2 > room) {
+    const k = Math.max(0, room) / (s1 + s2);
+    s1 *= k;
+    s2 *= k;
+  }
+  if (both) {
+    return {
+      panels: [
+        [0.02, 0.02 + s1],
+        [W - 0.02 - s2, W - 0.02]
+      ],
+      x0: 0.02 + s1,
+      x1: W - 0.02 - s2
+    };
+  }
+  const atStart = hingeAtStart ? !!o.sidelight_hinge : !o.sidelight_hinge;
+  return atStart ? { panels: [[0.02, 0.02 + s1]], x0: 0.02 + s1, x1: W - 0.02 } : { panels: [[W - 0.02 - s1, W - 0.02]], x0: 0.02, x1: W - 0.02 - s1 };
+}
 function signedArea(points) {
   let a = 0;
   for (let i = 0; i < points.length; i++) {
@@ -48,8 +92,10 @@ function pointInPolygon(p, points) {
 }
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
+  doorStyle,
   pointInPolygon,
   polygonArea,
+  sidelightLayout,
   signedArea
 });
 //# sourceMappingURL=model.js.map
