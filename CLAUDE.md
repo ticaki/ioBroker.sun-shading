@@ -82,7 +82,7 @@ npm run build            # → build/ (committed)
 npm run test:integration # needs the build; real js-controller, moves a blind end to end
 npm run build:admin      # → admin/custom/ (committed)
 npm run lint:admin       # tsc --noEmit of the admin page
-(cd src-admin && npm test)
+npm run test:admin       # logic of the admin page
 ```
 
 The integration test picks a place on earth where the sun stands in the south right now, so it does not depend on
@@ -111,7 +111,9 @@ behind), then upload and start again.
 
 ## Releases
 
-`npm run release <patch|minor>` (release script: version, changelog, news, build, commit, tag, push); GitHub
+`npm run release <patch|minor>` (release script: tests, version, changelog, news, build, commit, tag, push). The unit
+tests and those of the admin page only run here (`npm run test:release`), not on GitHub: it runs check, lint, the
+package test and the integration test. GitHub
 Actions then tests and publishes to npm by trusted publishing. Changes belong under `### **WORK IN PROGRESS**` in
 the changelog of `README.md` when they are made, so the next release picks them up. Commit and push only when the
 author asks for it; never rewrite history that was pushed.

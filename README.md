@@ -56,6 +56,8 @@ orange ones mark the windows that ask for sun protection.*
   from a sensor of your own or from a weather adapter. Usually one state decides for the whole house; a sensor can
   also be set for some windows only. Each has two limits. It agrees from the first one on and until the value has passed the second; with the first
   below the second it counts the other way round (a value that must stay low). All active sensors must agree.
+- **Confirmed values.** Of the states of sensors and shutters only confirmed values count (`ack`), an unconfirmed one
+  is a command nobody has carried out yet. States in `0_userdata.0` always count, so scripts need not confirm there.
 - **How often.** The sun is followed every 60 seconds; the settings can change that. Sensors and waiting times are
   checked at the same pace, but every 60 seconds at the latest. It is counted from the start of the adapter.
 - **Height of the sun.** Below a minimum nothing is shaded.
@@ -182,6 +184,9 @@ throws on. The 3D view shows it, and the light of the windows ends on it.
 The states of a window exist for every window of the plan, with or without a shutter behind it. `shading` and
 `position` follow the waiting times and the sensors, so a script can simply follow them.
 
+The states of a zone you delete and of a window you switch off are deleted. Those you record (history, SQL, InfluxDB)
+stay and say that nothing is shaded; delete them yourself if you do not need them any more.
+
 ### What it does not know
 
 - Neighbouring houses, trees and the terrain: they are not in the plan. What matters can be put in as an obstacle.
@@ -212,6 +217,13 @@ Mastershort, Denis Haev, psychoschurik), so that the house is the one home3d dra
 - (ticaki) The plan in the settings can be zoomed and moved with two fingers on a phone or tablet
 - (ticaki) The windows with their blinds are shown as cards that open on screens the table does not fit on
 - (ticaki) The bar with the tabs of the settings leaves room for the buttons of the admin on small screens
+- (ticaki) admin 8 is required
+- (ticaki) Of the states of other adapters only confirmed values count (`ack`), so a shutter that did not move is noticed; states in `0_userdata.0` always count
+- (ticaki) States of removed zones and switched off windows are kept if they have custom settings such as history
+- (ticaki) New zones have the ids `zone_1`, `zone_2` … in every language; ids that differ only in capital letters are avoided. Existing ids stay
+- (ticaki) A copy of a zone never takes over the id of another zone
+- (ticaki) Development: the release script runs the unit tests and those of the admin page first and stops if one fails
+- (ticaki) The state `position` of a window has the unit %, errors while the plan is read again are caught
 
 ### 0.2.1 (2026-12-28)
 - (ticaki) The state `position` of a window has the role `value.blind`: it is read-only, `level.blind` is for states that can be written

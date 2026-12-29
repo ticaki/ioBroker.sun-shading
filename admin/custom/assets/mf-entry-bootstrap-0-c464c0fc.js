@@ -52,4 +52,4 @@ const __mfImport = (src) =>
   if (__mfReactServerModuleCache?.pendingShareLoads) {
     await Promise.all(__mfReactServerModuleCache.pendingShareLoads);
   }
-})().then(() => __mfImport("./index-CmvhjNyK.js"));
+})().then(() => __mfImport("./index-C-NXznJJ.js"));

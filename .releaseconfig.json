@@ -1,6 +1,7 @@
 {
     "plugins": ["iobroker", "license", "manual-review"],
     "exec": {
+        "before_edit": "npm run test:release",
         "before_commit": "npm run build"
     }
 }

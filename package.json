@@ -46,7 +46,6 @@
     "admin{,/!(src)/**}/!(tsconfig|tsconfig.*|.eslintrc).{json,json5}",
     "admin{,/!(src)/**}/*.{html,css,png,svg,jpg,js}",
     "build/",
-    "www/",
     "io-package.json",
     "LICENSE"
   ],
@@ -62,6 +61,8 @@
     "test:package": "mocha test/package --exit",
     "test:integration": "mocha test/integration --exit",
     "test": "npm run test:ts && npm run test:package",
+    "test:admin": "cd src-admin && npm test",
+    "test:release": "npm test && npm run lint:admin && npm run test:admin",
     "check": "tsc --noEmit",
     "lint": "oxlint && oxfmt --check",
     "format": "oxfmt",

@@ -70,6 +70,15 @@ void describe('list of zones', () => {
         assert.equal(copied.zones[1].x, 1.3);
         assert.equal(duplicateZone([{ ...zones[0], z: 3.55 }], 'sofa', 'c', read).zones[1].z, 3.85);
     });
+    void it('a copy takes no id away from a zone behind its original', () => {
+        // the second zone was renamed, its id is still the one the name of the copy would give
+        const renamed = [zones[0], { ...zones[1], id: 'Zone_3' }];
+        const copied = duplicateZone(renamed, 'sofa', 'Zone 3', read);
+        assert.deepEqual(
+            copied.zones.map(z => z.id),
+            ['sofa', 'Zone_3_2', 'Zone_3'],
+        );
+    });
     void it('a free name', () => {
         assert.equal(freeName(zones, 'Zone'), 'Zone 3');
         assert.equal(freeName([...zones, zone('Zone 3')], 'Zone'), 'Zone 4');

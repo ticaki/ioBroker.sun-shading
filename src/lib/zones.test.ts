@@ -171,6 +171,20 @@ describe('plan-read', () => {
 });
 
 describe('settings', () => {
+    it('numbers new zones the same in every language and keeps the stored ids', () => {
+        const box = { w: 1, d: 1, top: 1 };
+        const ids = (...zones: object[]): string[] =>
+            readSettings({ zones: zones.map(z => ({ ...box, ...z })) }).zones.map(z => z.id);
+        expect(ids({ name: 'Зона 1' }, { name: '区域 2' }, { name: 'Küche' })).to.deep.equal([
+            'zone_1',
+            'zone_2',
+            'zone_3',
+        ]);
+        expect(ids({ id: 'K_che' }, { id: 'Zone_3' }, { name: 'Zone 3' })).to.deep.equal(['K_che', 'Zone_3', 'zone_4']);
+        // no two that differ only in capital letters
+        expect(ids({ id: 'Sofa' }, { id: 'sofa' })).to.deep.equal(['Sofa', 'sofa_2']);
+    });
+
     it('follows the sun as often as set and looks at the sensors every minute at the latest', () => {
         expect(rhythm(10)).to.deep.equal({ step: 10, sunEvery: 1 });
         expect(rhythm(60)).to.deep.equal({ step: 60, sunEvery: 1 });
@@ -196,7 +210,7 @@ describe('settings', () => {
     it('keeps the ids of zones unique and usable in object ids', () => {
         const s = readSettings({
             zones: [
-                { name: 'Sofa links', w: 1, d: 1, top: 1 },
+                { id: 'Sofa_links', w: 1, d: 1, top: 1 },
                 { id: 'Sofa links', w: 1, d: 1, top: 1 },
                 { id: 'ä.ö', w: 1, d: 1, top: 1 },
             ],

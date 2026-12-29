@@ -177,6 +177,25 @@ export function safeId(v: string): string {
 }
 
 /**
+ * The id of a zone, a mirror or an obstacle: the stored one, or for a new one its kind and a number, the same in
+ * every language. No two are the same, also not if capital and small letters are not told apart.
+ *
+ * @param v what is stored
+ * @param kind what it is, e.g. "zone"
+ * @param used ids already taken, in small letters; this one is added
+ */
+function freeId(v: Json, kind: string, used: Set<string>): string {
+    const stored = text(v.id) && safeId(text(v.id));
+    let n = stored ? 2 : used.size + 1;
+    let id = stored || `${kind}_${n}`;
+    while (used.has(id.toLowerCase())) {
+        id = `${stored || kind}_${n++}`;
+    }
+    used.add(id.toLowerCase());
+    return id;
+}
+
+/**
  * A zone as it is stored, checked. Null if it has no size.
  *
  * @param v what is stored
@@ -194,11 +213,7 @@ export function readZone(v: unknown, used: Set<string>): Zone | null {
     if ([w, d, Math.abs(top - bottom)].filter(x => x > 0).length < 2) {
         return null;
     }
-    let id = safeId(text(v.id) || text(v.name) || 'zone');
-    for (let i = 2; used.has(id); i++) {
-        id = `${safeId(text(v.id) || text(v.name) || 'zone')}_${i}`;
-    }
-    used.add(id);
+    const id = freeId(v, 'zone', used);
     return {
         id,
         name: text(v.name) || id,
@@ -231,12 +246,7 @@ export function readMirror(v: unknown, used: Set<string>): MirrorSetting | null 
     if (!(w > 0) || !(h > 0)) {
         return null;
     }
-    const base = safeId(text(v.id) || text(v.name) || 'mirror');
-    let id = base;
-    for (let i = 2; used.has(id); i++) {
-        id = `${base}_${i}`;
-    }
-    used.add(id);
+    const id = freeId(v, 'mirror', used);
     return {
         id,
         name: text(v.name) || id,
@@ -272,12 +282,7 @@ export function readObstacle(v: unknown, used: Set<string>): Obstacle | null {
     if (w < OBSTACLE_MIN || d < OBSTACLE_MIN || Math.abs(top - bottom) < OBSTACLE_MIN) {
         return null;
     }
-    const base = safeId(text(v.id) || text(v.name) || 'obstacle');
-    let id = base;
-    for (let i = 2; used.has(id); i++) {
-        id = `${base}_${i}`;
-    }
-    used.add(id);
+    const id = freeId(v, 'obstacle', used);
     return {
         id,
         name: text(v.name) || id,

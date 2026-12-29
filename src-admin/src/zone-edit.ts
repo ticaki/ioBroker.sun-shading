@@ -40,7 +40,7 @@ export function changeZone<T extends Item>(zones: readonly T[], id: string, patc
  * The list with a new zone at its end, and the id it got.
  *
  * @param zones the zones so far
- * @param zone the new one; its id is made from its name
+ * @param zone the new one; it gets an id with a number
  * @param read check of the adapter
  */
 export function addZone<T extends Item>(
@@ -79,8 +79,14 @@ export function duplicateZone<T extends Item>(
         x: cm(source.x + 0.3),
         z: cm(source.z + 0.3),
     };
-    const next = checked([...zones.slice(0, index + 1), copy, ...zones.slice(index + 1)], read);
-    return { zones: next, id: next.length > zones.length ? next[index + 1].id : undefined };
+    // read at the end of the list, so that it takes no id of a zone behind the original
+    const next = checked([...zones, copy], read);
+    if (next.length <= zones.length) {
+        return { zones: next, id: undefined };
+    }
+    const [added] = next.splice(-1);
+    next.splice(index + 1, 0, added);
+    return { zones: next, id: added.id };
 }
 
 /** A name with a number that no zone has yet: "Zone 3". */

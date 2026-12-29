@@ -173,6 +173,101 @@ tests.integration(path.join(__dirname, '..'), {
             });
         });
 
+        suite('states of others and states that are gone', getHarness => {
+            it('counts confirmed values and those of the user, keeps states with custom settings', async function () {
+                this.timeout(90000);
+                const harness = getHarness();
+                const db = harness.objects;
+                const lux = { type: 'state', common: { name: 'Lux', type: 'number', role: 'value.brightness' }, native: {} };
+                const sensor = id => ({ id, name: 'Lux', on: 30000, off: 20000, windows: [], enabled: true });
+                await db.setObjectAsync('test.0.lux', lux);
+                await db.setObjectAsync('0_userdata.0.lux', lux);
+                await harness.states.setStateAsync('test.0.lux', { val: 100, ack: false });
+                await harness.states.setStateAsync('0_userdata.0.lux', { val: 50000, ack: false });
+
+                const old = `${NS}.zones.old`;
+                await db.setObjectAsync(old, { type: 'channel', common: { name: 'Old' }, native: {} });
+                const custom = { 'history.0': { enabled: true } };
+                await db.setObjectAsync(`${old}.sunlit`, {
+                    type: 'state',
+                    common: { name: 'x', type: 'boolean', role: 'indicator', read: true, write: false, custom },
+                    native: {},
+                });
+                await harness.states.setStateAsync(`${old}.sunlit`, { val: true, ack: true });
+                await db.setObjectAsync(`${old}.share`, {
+                    type: 'state',
+                    common: { name: 'x', type: 'number', role: 'value', read: true, write: false },
+                    native: {},
+                });
+
+                await start(harness, { sensors: [sensor('test.0.lux'), sensor('0_userdata.0.lux')] });
+                const position = `${NS}.windows.eg_w1.position`;
+                // the unconfirmed 100 lux of the other adapter do not count
+                await until('the window counts as shaded', async () => (await value(harness, position)) === 20);
+                expect((await db.getObjectAsync(`${old}.sunlit`))?.common.custom).to.deep.equal(custom);
+                expect(await value(harness, `${old}.sunlit`)).to.equal(false);
+                expect(await db.getObjectAsync(old)).to.be.an('object');
+                expect(await db.getObjectAsync(`${old}.share`)).to.not.be.ok;
+
+                await harness.states.setStateAsync('0_userdata.0.lux', { val: 100, ack: false });
+                await until('the window counts as open again', async () => (await value(harness, position)) === 100);
+            });
+        });
+
+        suite('a plan that changes while the adapter runs', getHarness => {
+            it('takes over the new plan, survives a broken one and reads the next', async function () {
+                this.timeout(90000);
+                const harness = getHarness();
+                const db = harness.objects;
+                const window = `${NS}.windows.eg_w1`;
+                const save = text => db.writeFileAsync('home3d.0', 'default/data.json', text);
+                const position = wanted => async () => (await value(harness, `${window}.position`)) === wanted;
+                // the sun would only be followed again after a minute: what happens before comes from the plan
+                await start(harness, { interval: 60 });
+                await until('the window counts as shaded', position(20));
+
+                // the window sits in the north wall now
+                const north = structuredClone(PLAN);
+                north.plans.main.building.floors[0].openings[0].edge = 0;
+                await save(JSON.stringify(north));
+                await until('no sun through the window in the north', position(100));
+                expect(await value(harness, `${window}.sunlit`)).to.equal(false);
+
+                // half a file: the last plan stays in use
+                await save('{"version": 2, "plans"');
+                await sleep(1500);
+                expect(harness.isAdapterRunning()).to.equal(true);
+                expect(await value(harness, `${NS}.info.connection`)).to.equal(true);
+                expect(await db.getObjectAsync(`${window}.position`)).to.be.an('object');
+
+                await save(JSON.stringify(PLAN));
+                await until('the window counts as shaded again', position(20));
+            });
+        });
+
+        suite('a window that is switched off', getHarness => {
+            it('loses its states, but not those with custom settings', async function () {
+                this.timeout(90000);
+                const harness = getHarness();
+                const db = harness.objects;
+                const window = `${NS}.windows.eg_w1`;
+                const custom = { 'history.0': { enabled: true } };
+                const common = { name: 'x', type: 'number', role: 'value', read: true, write: false };
+                await db.setObjectAsync(window, { type: 'channel', common: { name: 'Window' }, native: {} });
+                await db.setObjectAsync(`${window}.demand`, { type: 'state', common: { ...common, custom }, native: {} });
+                await db.setObjectAsync(`${window}.share`, { type: 'state', common, native: {} });
+                await harness.states.setStateAsync(`${window}.demand`, { val: 100, ack: true });
+                await start(harness, { windows: { 'eg/w1': { setId: '', actualId: '', shade: null, enabled: false } } });
+                await until('the zone is followed', async () => (await value(harness, `${NS}.zones.desk.sunlit`)) === true);
+                expect((await db.getObjectAsync(`${window}.demand`))?.common.custom).to.deep.equal(custom);
+                // a shutter control that follows it must not stay in sun protection for ever
+                expect(await value(harness, `${window}.demand`)).to.equal(0);
+                expect(await db.getObjectAsync(window)).to.be.an('object');
+                expect(await db.getObjectAsync(`${window}.share`)).to.not.be.ok;
+                expect(await db.getObjectAsync(`${window}.position`)).to.not.be.ok;
+            });
+        });
+
         suite('a zone in the sun, a window without a blind', getHarness => {
             it('shows in its own states what it would do', async function () {
                 this.timeout(90000);

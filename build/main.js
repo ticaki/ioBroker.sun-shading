@@ -105,7 +105,7 @@ class SunShading extends utils.Adapter {
     }
     for (const id of read) {
       const state = await this.getForeignStateAsync(id).catch(() => void 0);
-      this.takeValue(id, state?.val);
+      this.takeState(id, state);
       await this.subscribeForeignStatesAsync(id);
     }
     await this.subscribeStatesAsync("enabled");
@@ -162,12 +162,40 @@ class SunShading extends utils.Adapter {
       await add(`${id}.windows`, state("Windows the sun comes through", "string", "json"));
     }
     await add("windows", { type: "folder", common: { name: "Windows" }, native: {} });
-    const existing = await this.getAdapterObjectsAsync();
-    for (const id of Object.keys(existing)) {
+    await this.removeObjects("zones", wanted);
+  }
+  /**
+   * Deletes the states of zones or windows that are gone. A state the user has set something up for (history …)
+   * stays, that would be lost for good, and says from now on that nothing is shaded.
+   *
+   * @param folder "zones" or "windows"
+   * @param wanted ids of the objects that are still in use
+   */
+  async removeObjects(folder, wanted) {
+    const gone = Object.entries(await this.getAdapterObjectsAsync()).filter(
+      ([id]) => id.startsWith(`${this.namespace}.${folder}.`) && !wanted.has(id)
+    );
+    const kept = gone.filter(([, obj]) => obj.type === "state" && Object.values(obj.common.custom ?? {}).some(Boolean)).map(([id]) => id);
+    const nothing = {
+      sunlit: false,
+      shading: false,
+      share: 0,
+      demand: 0,
+      windows: "[]",
+      position: this.settings.openPosition
+    };
+    for (const [id] of gone) {
       const own = id.slice(this.namespace.length + 1);
-      if (own.startsWith("zones.") && !wanted.has(id)) {
+      if (kept.includes(id)) {
+        await this.setStateChangedAsync(own, nothing[own.slice(own.lastIndexOf(".") + 1)] ?? null, true);
+      } else if (!kept.some((k) => k.startsWith(`${id}.`))) {
         await this.delObjectAsync(own);
       }
+    }
+    if (kept.length) {
+      this.log.warn(
+        `Not in use any more, but kept because of their custom settings (e.g. history): ${kept.join(", ")}. Delete them yourself if you do not need them.`
+      );
     }
   }
   /**
@@ -239,12 +267,19 @@ class SunShading extends utils.Adapter {
         [".shading", state("Its blind is, or would be, in sun protection", "boolean", "indicator", false)],
         [
           ".position",
-          state(
-            "Position the adapter wants its blind at",
-            "number",
-            "value.blind",
-            this.settings.openPosition
-          )
+          {
+            type: "state",
+            common: {
+              name: "Position the adapter wants its blind at",
+              type: "number",
+              role: "value.blind",
+              unit: "%",
+              read: true,
+              write: false,
+              def: this.settings.openPosition
+            },
+            native: {}
+          }
         ]
       ]) {
         wanted.add(`${this.namespace}.${own}${sub}`);
@@ -259,12 +294,7 @@ class SunShading extends utils.Adapter {
         this.log.warn(`Window ${key} has a blind in the settings, but is not in the plan any more.`);
       }
     }
-    for (const id of Object.keys(await this.getAdapterObjectsAsync())) {
-      const own = id.slice(this.namespace.length + 1);
-      if (own.startsWith("windows.") && !wanted.has(id)) {
-        await this.delObjectAsync(own);
-      }
-    }
+    await this.removeObjects("windows", wanted);
     this.shutters = [...byId.values()];
     for (const id of Object.keys(this.memory)) {
       if (!byId.has(id)) {
@@ -332,8 +362,24 @@ class SunShading extends utils.Adapter {
         await this.setState("info.connection", false, true);
       }
       if (!this.unloaded) {
-        this.retry = this.setTimeout(() => void this.loadPlan(), PLAN_RETRY);
+        this.retry = this.setTimeout(() => this.readPlanAgain(), PLAN_RETRY);
       }
+    }
+  }
+  /** Reads the plan and looks at the sun in it, from a place that cannot wait for it. */
+  readPlanAgain() {
+    this.loadPlan().then(() => this.look()).catch((e) => this.log.error(`Reading the plan again failed: ${e}`));
+  }
+  /**
+   * A state of a blind or a sensor. Of an adapter only what it has confirmed counts: anything else is a command
+   * that nobody has carried out yet. In 0_userdata.0 nobody confirms, there every value counts.
+   *
+   * @param id id of the state
+   * @param state the state, null or undefined if there is none
+   */
+  takeState(id, state) {
+    if (!state || state.ack || id.startsWith("0_userdata.")) {
+      this.takeValue(id, state?.val);
     }
   }
   /**
@@ -493,12 +539,14 @@ class SunShading extends utils.Adapter {
     if (id === `${this.namespace}.enabled`) {
       if (state && !state.ack) {
         this.enabled = state.val !== false;
-        void this.setState("enabled", this.enabled, true);
+        this.setState("enabled", this.enabled, true).catch(
+          (e) => this.log.error(`The state enabled cannot be confirmed: ${e}`)
+        );
         void this.look();
       }
       return;
     }
-    this.takeValue(id, state?.val);
+    this.takeState(id, state);
   }
   /**
    * A message to the adapter. The only one it answers is `getStateUsages`: admin asks where states are used.
@@ -526,7 +574,7 @@ class SunShading extends utils.Adapter {
    */
   onFileChange(id, fileName) {
     if (id === this.watched?.instance && fileName === this.watched.file) {
-      void this.loadPlan().then(() => this.look());
+      this.readPlanAgain();
     }
   }
 }

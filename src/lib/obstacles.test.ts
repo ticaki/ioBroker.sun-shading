@@ -95,7 +95,7 @@ describe('readObstacle', () => {
             { name: 'Shelf 1', floor: 'eg', x: 1, z: 2, w: 1, d: 0.3, bottom: 2, top: 0 },
             new Set(),
         );
-        expect(o).to.deep.include({ id: 'Shelf_1', name: 'Shelf 1', bottom: 0, top: 2, rotation: 0, enabled: true });
+        expect(o).to.deep.include({ id: 'obstacle_1', name: 'Shelf 1', bottom: 0, top: 2, rotation: 0, enabled: true });
     });
 
     it('takes nothing that is flat in a direction', () => {
@@ -108,7 +108,7 @@ describe('readObstacle', () => {
     it('gives every obstacle an id of its own', () => {
         const box = { name: 'Box', w: 1, d: 1, bottom: 0, top: 1 };
         const settings = readSettings({ obstacles: [box, box, { w: 0 }] });
-        expect(settings.obstacles.map(o => o.id)).to.deep.equal(['Box', 'Box_2']);
+        expect(settings.obstacles.map(o => o.id)).to.deep.equal(['obstacle_1', 'obstacle_2']);
         expect(readSettings({}).obstacles).to.deep.equal([]);
     });
 });

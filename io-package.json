@@ -97,8 +97,8 @@
     "type": "climate-control",
     "tier": 3,
     "compact": true,
-    "connectionType": "local",
-    "dataSource": "poll",
+    "connectionType": "none",
+    "dataSource": "none",
     "adminUI": {
       "config": "json"
     },
@@ -113,7 +113,7 @@
     ],
     "globalDependencies": [
       {
-        "admin": ">=7.6.20"
+        "admin": ">=8.0.0"
       }
     ]
   },

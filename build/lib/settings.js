@@ -67,6 +67,16 @@ function keys(v) {
 function safeId(v) {
   return v.replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "") || "_";
 }
+function freeId(v, kind, used) {
+  const stored = text(v.id) && safeId(text(v.id));
+  let n = stored ? 2 : used.size + 1;
+  let id = stored || `${kind}_${n}`;
+  while (used.has(id.toLowerCase())) {
+    id = `${stored || kind}_${n++}`;
+  }
+  used.add(id.toLowerCase());
+  return id;
+}
 function readZone(v, used) {
   if (!isRecord(v)) {
     return null;
@@ -78,11 +88,7 @@ function readZone(v, used) {
   if ([w, d, Math.abs(top - bottom)].filter((x) => x > 0).length < 2) {
     return null;
   }
-  let id = safeId(text(v.id) || text(v.name) || "zone");
-  for (let i = 2; used.has(id); i++) {
-    id = `${safeId(text(v.id) || text(v.name) || "zone")}_${i}`;
-  }
-  used.add(id);
+  const id = freeId(v, "zone", used);
   return {
     id,
     name: text(v.name) || id,
@@ -108,12 +114,7 @@ function readMirror(v, used) {
   if (!(w > 0) || !(h > 0)) {
     return null;
   }
-  const base = safeId(text(v.id) || text(v.name) || "mirror");
-  let id = base;
-  for (let i = 2; used.has(id); i++) {
-    id = `${base}_${i}`;
-  }
-  used.add(id);
+  const id = freeId(v, "mirror", used);
   return {
     id,
     name: text(v.name) || id,
@@ -140,12 +141,7 @@ function readObstacle(v, used) {
   if (w < OBSTACLE_MIN || d < OBSTACLE_MIN || Math.abs(top - bottom) < OBSTACLE_MIN) {
     return null;
   }
-  const base = safeId(text(v.id) || text(v.name) || "obstacle");
-  let id = base;
-  for (let i = 2; used.has(id); i++) {
-    id = `${base}_${i}`;
-  }
-  used.add(id);
+  const id = freeId(v, "obstacle", used);
   return {
     id,
     name: text(v.name) || id,

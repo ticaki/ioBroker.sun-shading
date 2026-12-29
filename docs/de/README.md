@@ -50,6 +50,9 @@ einfällt; orange markiert die Fenster, die Sonnenschutz verlangen.*
   Sensor kann aber auch nur für einzelne Fenster gelten. Jeder Sensor hat zwei Grenzen: Er stimmt ab der ersten zu
   und so lange, bis der Wert die zweite unterschritten hat. Ist die erste Grenze kleiner als die zweite, zählt er
   andersherum (ein Wert, der niedrig bleiben muss, zum Beispiel Wind). Alle aktiven Sensoren müssen zustimmen.
+- **Bestätigte Werte.** Von den States der Sensoren und Rollläden zählen nur bestätigte Werte (`ack`); ein
+  unbestätigter ist ein Befehl, den noch niemand ausgeführt hat. States in `0_userdata.0` zählen immer, dort müssen
+  Skripte also nichts bestätigen.
 - **Takt.** Alle 60 Sekunden wird neu verfolgt, wohin die Sonne fällt; das lässt sich in den Einstellungen ändern.
   Sensoren und Wartezeiten werden im selben Takt geprüft, spätestens aber alle 60 Sekunden. Gezählt wird ab dem Start
   des Adapters.
@@ -186,6 +189,9 @@ Spiegel weiterwirft. Die 3D-Ansicht zeigt es, und das Licht der Fenster endet da
 
 Die States eines Fensters gibt es für jedes Fenster des Plans, mit oder ohne Rollladen dahinter. `shading` und
 `position` folgen den Wartezeiten und den Sensoren; ein Skript kann sich einfach daran hängen.
+
+Löschst du eine Zone oder schaltest ein Fenster ab, werden dessen States gelöscht. Was du aufzeichnest (History, SQL,
+InfluxDB), bleibt stehen und meldet, dass nichts beschattet wird; brauchst du es nicht mehr, lösche es selbst.
 
 ## Was der Adapter nicht weiß
 
