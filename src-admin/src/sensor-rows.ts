@@ -11,6 +11,7 @@ export type SensorRow = {
     windows: string[];
     enabled: boolean;
     place?: SensorPlace;
+    covered?: boolean;
 };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -34,6 +35,7 @@ export function sensorRows(stored: unknown): SensorRow[] {
         enabled: s.enabled !== false,
         // checked where it is used, by readSensorPlace()
         ...(isRecord(s.place) && { place: s.place as SensorPlace }),
+        ...(s.covered === true && { covered: true }),
     }));
 }
 
@@ -49,6 +51,8 @@ export function changeSensor(rows: readonly SensorRow[], index: number, patch: P
 
 /** Limits for a light sensor in lux that tells whether the sun shines; checked with the values of a weather station. */
 export const SUN_LUX = { on: 50000, off: 30000 };
+/** The same for one behind a window and a blind, where its value counts as it is. */
+export const COVERED_LUX = { on: 10000, off: 5000 };
 
 /** The unit of a state is lux. */
 export function isLux(unit: unknown): boolean {

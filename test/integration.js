@@ -180,23 +180,39 @@ tests.integration(path.join(__dirname, '..'), {
             it('counts for a surface that faces the sun', async function () {
                 this.timeout(90000);
                 const harness = getHarness();
-                const sensor = '0_userdata.0.flat';
-                await harness.objects.setObjectAsync(sensor, {
-                    type: 'state',
-                    common: { name: 'Lux', type: 'number', role: 'value.brightness', read: true, write: true },
-                    native: {},
-                });
+                const [sensor, inside] = ['0_userdata.0.flat', '0_userdata.0.inside'];
+                for (const id of [sensor, inside]) {
+                    await harness.objects.setObjectAsync(id, {
+                        type: 'state',
+                        common: { name: 'Lux', type: 'number', role: 'value.brightness', read: true, write: true },
+                        native: {},
+                    });
+                    await harness.states.setStateAsync(id, { val: 0, ack: true });
+                }
                 await harness.states.setStateAsync(sensor, { val: 20000, ack: true });
                 // the sun stands 30° high: a sensor that lies flat gets half of what a surface facing the sun gets
                 const place = { floor: 'eg', x: 2, z: 7, height: 2, tilt: 0, direction: 180 };
                 await start(harness, {
-                    sensors: [{ id: sensor, name: 'Lux', on: 35000, off: 30000, windows: [], enabled: true, place }],
+                    sensors: [
+                        { id: sensor, name: 'Lux', on: 35000, off: 30000, windows: [], enabled: true, place },
+                        { id: inside, name: 'In', on: 10000, off: 5000, windows: [], enabled: true, covered: true },
+                    ],
                 });
                 const demand = async () => value(harness, `${NS}.windows.eg_w1.demand`);
                 await until('the sensor agrees', async () => (await demand()) === 100);
-                expect(JSON.parse(await value(harness, `${NS}.info.sensors`))).to.deep.equal({ [sensor]: true });
+                expect(JSON.parse(await value(harness, `${NS}.info.sensors`))).to.deep.equal({
+                    [sensor]: true,
+                    [inside]: true,
+                });
                 await harness.states.setStateAsync(sensor, { val: 10000, ack: true });
                 await until('the sensor does not agree any more', async () => (await demand()) === 0);
+                // one behind a blind: bright it is enough, dark it says nothing
+                await harness.states.setStateAsync(inside, { val: 30000, ack: true });
+                await until('the sensor behind the blind sees the sun', async () => (await demand()) === 100);
+                await harness.states.setStateAsync(inside, { val: 0, ack: true });
+                await until('the other one sees clouds', async () => (await demand()) === 0);
+                await harness.states.setStateAsync(sensor, { val: 20000, ack: true });
+                await until('the sun is back', async () => (await demand()) === 100);
             });
         });
 

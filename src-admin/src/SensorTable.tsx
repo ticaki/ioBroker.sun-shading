@@ -17,9 +17,8 @@ import {
 } from '@mui/material';
 import { Add, Delete } from '@mui/icons-material';
 import { DialogSelectID } from '@iobroker/gui-components';
-import { sensorAgrees } from '../../src/lib/control';
 import { withObstacles } from '../../src/lib/obstacles';
-import { newSensorPlace, sensorSun, type SensorPlace } from '../../src/lib/sensor-light';
+import { newSensorPlace, sensorSays, sensorSun, type SensorPlace } from '../../src/lib/sensor-light';
 import { readSensorPlace, rhythm } from '../../src/lib/settings';
 import { formatNumber } from './look';
 import NumberInput from './NumberInput';
@@ -27,6 +26,7 @@ import PlanComponent, { type PlanState } from './PlanComponent';
 import {
     changeSensor,
     isInverted,
+    COVERED_LUX,
     isLux,
     newSensor,
     readSaid,
@@ -77,7 +77,7 @@ export default class SensorTable extends PlanComponent {
     private readValues = async (): Promise<void> => {
         const values: Record<string, number> = {};
         for (const row of this.rows) {
-            if (row.id && row.place) {
+            if (row.id && (row.place || row.covered)) {
                 const state = await (this.socket as unknown as PlanSocket).getState(row.id).catch(() => undefined);
                 const val = typeof state?.val === 'string' && state.val.trim() ? Number(state.val) : state?.val;
                 if (typeof val === 'number' && Number.isFinite(val)) {
@@ -117,16 +117,16 @@ export default class SensorTable extends PlanComponent {
         const word = (says: boolean | undefined): string =>
             this.tr(says === undefined ? 'sensorUnknown' : says ? 'sensorYes' : 'sensorNo');
         const said = this.state.said?.[row.id];
-        if (seen.sees !== 'sun') {
+        const value = this.state.values?.[row.id];
+        const counts = value === undefined ? undefined : value * seen.factor;
+        if (seen.sees !== 'sun' && !(counts !== undefined && counts >= row.on)) {
             return { text: this.tr(seen.sees === 'shade' ? 'sensorInShade' : 'sensorGrazed', { answer: word(said) }) };
         }
-        const value = this.state.values?.[row.id];
-        if (value === undefined) {
+        if (value === undefined || counts === undefined) {
             return { text: this.tr('sensorSunShines', { answer: word(undefined) }) };
         }
-        const counts = value * seen.factor;
         return {
-            text: this.tr('sensorSunShines', { answer: word(sensorAgrees(said ?? false, counts, row.on, row.off)) }),
+            text: this.tr('sensorSunShines', { answer: word(sensorSays(row, value, seen) ?? said) }),
             detail: this.tr('sensorCounts', {
                 value: formatNumber(value, this.language, 0),
                 counts: formatNumber(counts, this.language, 0),
@@ -137,15 +137,22 @@ export default class SensorTable extends PlanComponent {
     /** Limits the switch has replaced, by the id of the state: they come back when it is switched off again. */
     private replaced = new Map<string, { on: number; off: number }>();
 
-    private async switchSun(index: number, on: boolean): Promise<void> {
+    /**
+     * Makes a row a light sensor outdoors or one behind a blind, or an ordinary sensor again.
+     *
+     * @param index the row
+     * @param kind what it becomes; undefined = an ordinary sensor
+     */
+    private async switchKind(index: number, kind?: 'outdoor' | 'covered'): Promise<void> {
         const { scene } = this.house;
         const row = this.rows[index];
-        if (!on) {
-            const old = row.on === SUN_LUX.on && row.off === SUN_LUX.off ? this.replaced.get(row.id) : undefined;
-            this.store(changeSensor(this.rows, index, { place: undefined, ...old }));
+        if (!kind) {
+            const set = row.covered ? COVERED_LUX : SUN_LUX;
+            const old = row.on === set.on && row.off === set.off ? this.replaced.get(row.id) : undefined;
+            this.store(changeSensor(this.rows, index, { place: undefined, covered: undefined, ...old }));
             return;
         }
-        if (!scene) {
+        if (kind === 'outdoor' && !scene) {
             return;
         }
         const socket = this.socket as unknown as PlanSocket;
@@ -154,7 +161,12 @@ export default class SensorTable extends PlanComponent {
         if (lux) {
             this.replaced.set(row.id, { on: row.on, off: row.off });
         }
-        this.store(changeSensor(this.rows, index, { place: newSensorPlace(scene), ...(lux && SUN_LUX) }));
+        this.store(
+            changeSensor(this.rows, index, {
+                ...(kind === 'covered' ? { covered: true } : { place: scene && newSensorPlace(scene) }),
+                ...(lux && (kind === 'covered' ? COVERED_LUX : SUN_LUX)),
+            }),
+        );
         setTimeout(() => void this.readValues(), 200);
     }
 
@@ -165,6 +177,8 @@ export default class SensorTable extends PlanComponent {
         const { scene } = this.house;
         const place = readSensorPlace(row.place);
         const now = place && this.sunNow(row, place);
+        const value = this.state.values?.[row.id];
+        const bright = value === undefined ? undefined : value >= row.on;
         const change = (patch: Partial<SensorPlace>): void =>
             place && this.store(changeSensor(rows, index, { place: { ...place, ...patch } }));
         const field = (name: 'height' | 'tilt' | 'direction', max: number): React.JSX.Element => (
@@ -181,18 +195,54 @@ export default class SensorTable extends PlanComponent {
         );
         return (
             <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
-                <FormControlLabel
-                    control={
-                        <Switch
-                            size="small"
-                            checked={!!place}
-                            disabled={!place && !scene}
-                            onChange={e => void this.switchSun(index, e.target.checked)}
-                            slotProps={{ input: { 'data-testid': `sensor-outdoor-${index}` } as object }}
-                        />
-                    }
-                    label={t('sensorOutdoor')}
-                />
+                {!row.covered && (
+                    <FormControlLabel
+                        control={
+                            <Switch
+                                size="small"
+                                checked={!!place}
+                                disabled={!place && !scene}
+                                onChange={e => void this.switchKind(index, e.target.checked ? 'outdoor' : undefined)}
+                                slotProps={{ input: { 'data-testid': `sensor-outdoor-${index}` } as object }}
+                            />
+                        }
+                        label={t('sensorOutdoor')}
+                    />
+                )}
+                {!place && (
+                    <FormControlLabel
+                        control={
+                            <Switch
+                                size="small"
+                                checked={!!row.covered}
+                                onChange={e => void this.switchKind(index, e.target.checked ? 'covered' : undefined)}
+                                slotProps={{ input: { 'data-testid': `sensor-covered-${index}` } as object }}
+                            />
+                        }
+                        label={t('sensorCovered')}
+                    />
+                )}
+                {!place && row.covered && (
+                    <>
+                        <Typography
+                            variant="body2"
+                            data-testid={`sensor-now-${index}`}
+                        >
+                            {bright === undefined
+                                ? t('sensorSunShines', { answer: t('sensorUnknown') })
+                                : bright
+                                  ? t('sensorSunShines', { answer: t('sensorYes') })
+                                  : t('sensorDark')}
+                        </Typography>
+                        <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{ flexBasis: '100%' }}
+                        >
+                            {t('sensorCoveredHelp')}
+                        </Typography>
+                    </>
+                )}
                 {place && (
                     <>
                         <TextField
@@ -363,6 +413,7 @@ export default class SensorTable extends PlanComponent {
                                                 <NumberInput
                                                     value={row.off}
                                                     width={84}
+                                                    disabled={!!row.covered}
                                                     lang={this.language}
                                                     testId={`sensor-off-${index}`}
                                                     onCommit={off =>

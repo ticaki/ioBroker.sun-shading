@@ -219,7 +219,8 @@ function readSettings(native) {
         off: number(s.off, number(s.on, 0)),
         windows: keys(s.windows),
         enabled: s.enabled !== false,
-        ...place && { place }
+        ...place && { place },
+        ...!place && s.covered === true && { covered: true }
       };
     }).filter((s) => s.id),
     mirrors: keys(n.mirrors),

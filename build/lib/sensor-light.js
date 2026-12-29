@@ -20,7 +20,9 @@ var sensor_light_exports = {};
 __export(sensor_light_exports, {
   newSensorPlace: () => newSensorPlace,
   sensorPoint: () => sensorPoint,
-  sensorSun: () => sensorSun
+  sensorSays: () => sensorSays,
+  sensorSun: () => sensorSun,
+  sunShines: () => sunShines
 });
 module.exports = __toCommonJS(sensor_light_exports);
 var import_sun = require("./sun");
@@ -43,14 +45,29 @@ function sensorSun(scene, place, t, where, options) {
   }
   const looks = (0, import_sun.sunVector)({ azimuth: place.direction, elevation: 90 - place.tilt }, scene.north);
   const cos = toSun[0] * looks[0] + toSun[1] * looks[1] + toSun[2] * looks[2];
-  if (cos < Math.sin(GRAZING * Math.PI / 180)) {
-    return { sees: "grazing" };
+  const least = Math.sin(GRAZING * Math.PI / 180);
+  if (cos < least) {
+    return { sees: "grazing", factor: 1 / Math.max(toSun[1], least) };
   }
   const shaded = [t, t - MARGIN, t + MARGIN].some((time) => {
     const ray = sunAt(time);
     return ray[1] > 0 && (0, import_trace.trace)(scene, point, ray, options).blocked;
   });
-  return shaded ? { sees: "shade" } : { sees: "sun", factor: 1 / cos };
+  return { sees: shaded ? "shade" : "sun", factor: 1 / cos };
+}
+function sensorSays(limits, value, seen, covered = false) {
+  if (seen?.sees === "night") {
+    return void 0;
+  }
+  const counts = value * (seen?.factor ?? 1);
+  if (counts >= limits.on) {
+    return true;
+  }
+  return counts < limits.off && !covered && (!seen || seen.sees === "sun") ? false : void 0;
+}
+function sunShines(words) {
+  const yes = Math.max(0, ...words.map((w) => w.yes));
+  return yes > 0 && yes >= Math.max(0, ...words.map((w) => w.no));
 }
 function newSensorPlace(scene) {
   const points = scene.prisms.filter((p) => p.kind === "wall").flatMap((p) => p.footprint);
@@ -73,6 +90,8 @@ function newSensorPlace(scene) {
 0 && (module.exports = {
   newSensorPlace,
   sensorPoint,
-  sensorSun
+  sensorSays,
+  sensorSun,
+  sunShines
 });
 //# sourceMappingURL=sensor-light.js.map

@@ -23,14 +23,13 @@ export type SensorPlace = {
     direction: number;
 };
 
-export type SensorSun =
-    /** the value times `factor` is what a surface gets that faces the sun */
-    | { sees: 'sun'; factor: number }
-    /** in the shade of the house, or so close to it that the plan may be a little off */
-    | { sees: 'shade' }
-    /** the sun only grazes it: the value says next to nothing */
-    | { sees: 'grazing' }
-    | { sees: 'night' };
+/**
+ * What the sun does to a sensor. The value times `factor` is what a surface gets that faces the sun.
+ * - sun: it sees the sun
+ * - shade: it is in the shade of the house, or so close to it that the plan may be a little off
+ * - grazing: the sun only grazes it, or stands behind it
+ */
+export type SensorSun = { sees: 'sun' | 'shade' | 'grazing'; factor: number } | { sees: 'night' };
 
 /** The sun must stand at least this high above the surface of the sensor (degrees). */
 const GRAZING = 10;
@@ -78,14 +77,58 @@ export function sensorSun(
     }
     const looks = sunVector({ azimuth: place.direction, elevation: 90 - place.tilt }, scene.north);
     const cos = toSun[0] * looks[0] + toSun[1] * looks[1] + toSun[2] * looks[2];
-    if (cos < Math.sin((GRAZING * Math.PI) / 180)) {
-        return { sees: 'grazing' };
+    const least = Math.sin((GRAZING * Math.PI) / 180);
+    if (cos < least) {
+        // not more than for a sensor that lies flat, and never without end
+        return { sees: 'grazing', factor: 1 / Math.max(toSun[1], least) };
     }
     const shaded = [t, t - MARGIN, t + MARGIN].some(time => {
         const ray = sunAt(time);
         return ray[1] > 0 && trace(scene, point, ray, options).blocked;
     });
-    return shaded ? { sees: 'shade' } : { sees: 'sun', factor: 1 / cos };
+    return { sees: shaded ? 'shade' : 'sun', factor: 1 / cos };
+}
+
+/**
+ * What a light sensor says about the sun now. So much light comes from the sun only, so a bright one always counts.
+ * A dark one only counts while it would see the sun: in the shade, or behind a blind, it is dark in any weather.
+ *
+ * @param limits the sun shines from `on` on and does not below `off`
+ * @param limits.on the upper limit
+ * @param limits.off the lower limit
+ * @param value its value
+ * @param seen what the sun does to it; undefined = it has no place in the plan, its value counts as it is
+ * @param covered it hangs behind a blind
+ * @returns undefined if it says nothing
+ */
+export function sensorSays(
+    limits: { on: number; off: number },
+    value: number,
+    seen: SensorSun | undefined,
+    covered = false,
+): boolean | undefined {
+    if (seen?.sees === 'night') {
+        return undefined;
+    }
+    const counts = value * (seen?.factor ?? 1);
+    if (counts >= limits.on) {
+        return true;
+    }
+    return counts < limits.off && !covered && (!seen || seen.sees === 'sun') ? false : undefined;
+}
+
+/** When a light sensor said last that the sun shines, and that it does not: any number that grows, 0 = never. */
+export type SensorWord = { yes: number; no: number };
+
+/**
+ * Whether the sun shines, after all the light sensors that are asked: what was said last counts, and a sensor that
+ * sees the sun counts more than one that does not see it at the same time.
+ *
+ * @param words what they said
+ */
+export function sunShines(words: readonly SensorWord[]): boolean {
+    const yes = Math.max(0, ...words.map(w => w.yes));
+    return yes > 0 && yes >= Math.max(0, ...words.map(w => w.no));
 }
 
 /**

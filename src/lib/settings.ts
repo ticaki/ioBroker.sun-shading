@@ -74,6 +74,8 @@ export type SensorRule = {
     enabled: boolean;
     /** only for a light sensor outdoors: its limits then count for a surface that faces the sun, see sensorSun() */
     place?: SensorPlace;
+    /** only for a light sensor behind a blind: bright, it says that the sun shines; dark, it says nothing */
+    covered?: boolean;
 };
 
 export type EndAction = 'restore' | 'open' | 'none';
@@ -377,6 +379,7 @@ export function readSettings(native: unknown): Settings {
                     windows: keys(s.windows),
                     enabled: s.enabled !== false,
                     ...(place && { place }),
+                    ...(!place && s.covered === true && { covered: true }),
                 };
             })
             .filter(s => s.id),

@@ -60,7 +60,11 @@ orange ones mark the windows that ask for sun protection.*
   row, enter its height and drag its dot in the plan to where it hangs. The adapter then allows for less light arriving
   in the evening. For a sensor in lux it enters limits that fit (50000 and 30000). While the sensor is in the shade of
   the house, or the sun is very low, it cannot tell: then what it saw last counts, until the sun has set. Clouds that
-  come up in this time go unnoticed. In the morning it has to see the sun first.
+  come up in this time go unnoticed. In the morning it has to see the sun first. A bright sensor always counts, wherever
+  the plan puts the shade.
+- **A light sensor behind the shutter (optional).** Bright, it shows that the sun shines. Dark, it says nothing, as the
+  shutter may be closed: switch on "Is behind the shutter". Of the sensors that tell whether the sun shines, one that
+  sees it is enough, and what was reported last counts. All other sensors must agree as well.
 - **Confirmed values.** Of the states of sensors and shutters only confirmed values count (`ack`), an unconfirmed one
   is a command nobody has carried out yet. States in `0_userdata.0` always count, so scripts need not confirm there.
 - **How often.** The sun is followed every 60 seconds; the settings can change that. Sensors and waiting times are
@@ -217,6 +221,7 @@ Mastershort, Denis Haev, psychoschurik), so that the house is the one home3d dra
 - (ticaki) Day and time of the sun can always be typed in above the plan, not only after "Choose time"
 - (ticaki) The 3D view shows the day and time the sun is drawn for, with "Live" while it is the current time
 - (ticaki) A light sensor outdoors can tell whether the sun shines: with its place in the plan the adapter allows for the low sun of the evening, and while the sensor is in the shade of the house, what it saw last counts
+- (ticaki) A light sensor behind a shutter can only report that the sun shines, never that it does not. Of the sensors that tell whether the sun shines, one is enough
 - (ticaki) Day and time in the settings are those of the ioBroker server; before, a browser that hides its time zone (LibreWolf, for example) showed the sun of another hour
 - (ticaki) The browser remembers what is shown: roof, ceilings, furniture, rays, sunlight and "Highlight the light"
 - (ticaki) Doors with glass: a glass door or a sliding door in an outer wall counts as a window, a front door with glass or sidelights lets the sun in through its glass. These doors have the states of a window and can have a shutter. A glass door between two rooms lets the sun through when doors count as closed, too

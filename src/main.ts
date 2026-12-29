@@ -12,8 +12,8 @@ import { PlanError, readBuilding } from './lib/plan-read';
 import { trackedMirrors } from './lib/mirrors';
 import { withObstacles } from './lib/obstacles';
 import { buildScene, type Scene, type SceneMirror } from './lib/scene';
-import { sensorSun } from './lib/sensor-light';
-import { readSettings, rhythm, safeId, type Settings } from './lib/settings';
+import { sensorSays, sensorSun, sunShines, type SensorWord } from './lib/sensor-light';
+import { readSettings, rhythm, safeId, type SensorRule, type Settings } from './lib/settings';
 import { sunPosition, sunVector } from './lib/sun';
 import { stateUsages, windowNames, type UsagesRequest } from './lib/usages';
 import { zoneLight, zonePoints, zoneWindows, type ZonePoint } from './lib/zones';
@@ -49,6 +49,22 @@ type SunLook = {
     shares: Map<string, number>;
 };
 
+/**
+ * A light sensor that tells whether the sun shines: one that says so is enough, all other sensors must agree.
+ *
+ * @param sensor the sensor
+ */
+const isLight = (sensor: SensorRule): boolean => !!sensor.place || !!sensor.covered;
+
+/**
+ * Whether a sensor decides for some windows: it does for all of them, or for those it is set for.
+ *
+ * @param sensor the sensor
+ * @param windows keys of the windows; empty = the whole house
+ */
+const decidesFor = (sensor: SensorRule, windows: readonly string[]): boolean =>
+    !sensor.windows.length || !windows.length || windows.some(key => sensor.windows.includes(key));
+
 class SunShading extends utils.Adapter {
     private settings: Settings = readSettings({});
     private scene: Scene | undefined;
@@ -62,6 +78,8 @@ class SunShading extends utils.Adapter {
     private enabled = true;
     /** per sensor (its place in the settings): whether it agrees to shading */
     private agrees = new Map<number, boolean>();
+    /** per light sensor (its place in the settings): when it said last that the sun shines, and that it does not */
+    private words = new Map<number, SensorWord>();
     private mirrors: SceneMirror[] = [];
     private values = new Map<string, number>();
     /** undefined = the sun is followed anew with the next look */
@@ -453,8 +471,8 @@ class SunShading extends utils.Adapter {
             this.values.delete(id);
         }
         this.settings.sensors.forEach((sensor, index) => {
-            // what a light sensor with a place says depends on the sun, see askLightSensors()
-            if (sensor.id === id && sensor.enabled && !sensor.place) {
+            // the light sensors are asked together, see askLightSensors()
+            if (sensor.id === id && sensor.enabled && !isLight(sensor)) {
                 // a sensor that has said nothing yet does not hold the blinds back
                 this.agrees.set(
                     index,
@@ -465,8 +483,8 @@ class SunShading extends utils.Adapter {
     }
 
     /**
-     * Whether the light sensors that have a place in the plan agree now. While one stands in the shade of the house
-     * or the sun only grazes it, what it said last holds; every day it has to see the sun first.
+     * Asks the light sensors whether the sun shines. What they said last counts until one of them says something
+     * else; every day one of them has to see the sun first.
      *
      * @param scene the house
      * @param place where the house stands
@@ -474,30 +492,46 @@ class SunShading extends utils.Adapter {
      * @param place.longitude its longitude
      */
     private askLightSensors(scene: Scene, place: { latitude: number; longitude: number }): void {
+        const now = Date.now();
+        if (sunPosition(now, place.latitude, place.longitude).elevation <= 0) {
+            this.words.clear();
+            return;
+        }
         this.settings.sensors.forEach((sensor, index) => {
             const value = this.values.get(sensor.id);
-            // one that has said nothing yet does not hold the blinds back
-            if (!sensor.enabled || !sensor.place || value === undefined) {
+            if (!sensor.enabled || !isLight(sensor) || value === undefined) {
                 return;
             }
-            const seen = sensorSun(scene, sensor.place, Date.now(), place, { doorsOpen: this.settings.doorsOpen });
-            const before = this.agrees.get(index) ?? false;
-            if (!seen) {
-                // its floor is gone from the plan: the value as it is
-                this.agrees.set(index, sensorAgrees(before, value, sensor.on, sensor.off));
-            } else if (seen.sees === 'sun') {
-                this.agrees.set(index, sensorAgrees(before, value * seen.factor, sensor.on, sensor.off));
-            } else {
-                this.agrees.set(index, seen.sees === 'night' ? false : before);
-            }
+            const seen =
+                sensor.place && sensorSun(scene, sensor.place, now, place, { doorsOpen: this.settings.doorsOpen });
+            const says = sensorSays(sensor, value, seen, sensor.covered);
+            const { yes, no } = this.words.get(index) ?? { yes: 0, no: 0 };
+            this.words.set(index, { yes: says === true ? now : yes, no: says === false ? now : no });
         });
+    }
+
+    /**
+     * Whether the sun shines for some windows, as the light sensors say it that decide for them.
+     *
+     * @param windows keys of the windows; empty = the whole house
+     */
+    private sunny(windows: readonly string[]): boolean {
+        const asked = this.settings.sensors.flatMap((sensor, index) =>
+            sensor.enabled && isLight(sensor) && this.values.has(sensor.id) && decidesFor(sensor, windows)
+                ? [this.words.get(index) ?? { yes: 0, no: 0 }]
+                : [],
+        );
+        // without a light sensor, or with none that has said anything yet, nothing holds the blinds back
+        return !asked.length || sunShines(asked);
     }
 
     /** Stores per sensor whether it agrees: the settings show it, above all what one in the shade said last. */
     private async tellSensors(): Promise<void> {
         const said: Record<string, boolean> = {};
         this.settings.sensors.forEach((sensor, index) => {
-            const agrees = this.agrees.get(index);
+            const agrees = isLight(sensor)
+                ? this.values.has(sensor.id) && this.sunny(sensor.windows)
+                : this.agrees.get(index);
             if (sensor.enabled && agrees !== undefined) {
                 said[sensor.id] = agrees;
             }
@@ -575,11 +609,9 @@ class SunShading extends utils.Adapter {
                 // a sensor decides for all windows, or for those it is set for
                 const sensors = settings.sensors.every(
                     (s, index) =>
-                        !s.enabled ||
-                        (s.windows.length > 0 && !shutter.windows.some(key => s.windows.includes(key))) ||
-                        (this.agrees.get(index) ?? true),
+                        !s.enabled || isLight(s) || !decidesFor(s, shutter.windows) || (this.agrees.get(index) ?? true),
                 );
-                const wanted = this.enabled && up && sensors;
+                const wanted = this.enabled && up && sensors && this.sunny(shutter.windows);
                 const rules: ShutterRules = {
                     shade: shutter.shade,
                     open: settings.openPosition,

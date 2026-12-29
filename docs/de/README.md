@@ -55,7 +55,11 @@ einfällt; orange markiert die Fenster, die Sonnenschutz verlangen.*
   berücksichtigt dann, dass abends weniger Licht ankommt. Bei einem Sensor in Lux trägt er passende Grenzen ein (50000
   und 30000). Liegt der Sensor im Schatten des Hauses oder steht die Sonne sehr tief, kann er nichts erkennen: Dann
   gilt, was er zuletzt gesehen hat, bis die Sonne untergegangen ist. Wolken, die in dieser Zeit aufziehen, bemerkt er
-  nicht. Morgens muss er erst einmal Sonne sehen.
+  nicht. Morgens muss er erst einmal Sonne sehen. Ist er hell, zählt das immer, egal wo laut Plan Schatten liegt.
+- **Lichtsensor hinter dem Rollladen (optional).** Ist er hell, scheint die Sonne. Ist er dunkel, sagt das nichts, denn
+  der Rollladen kann zu sein: Schalte dafür „Sitzt hinter dem Rollladen“ ein. Von den Sensoren, die die Sonne erkennen,
+  genügt einer, der sie sieht, und es gilt, was zuletzt gemeldet wurde. Alle anderen Sensoren müssen zusätzlich
+  zustimmen.
 - **Bestätigte Werte.** Von den States der Sensoren und Rollläden zählen nur bestätigte Werte (`ack`); ein
   unbestätigter ist ein Befehl, den noch niemand ausgeführt hat. States in `0_userdata.0` zählen immer, dort müssen
   Skripte also nichts bestätigen.
