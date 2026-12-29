@@ -32,7 +32,7 @@ und Platten (Decke, Vordach, Balkon) mit ihren Höhen.
 
 Die Einstellungen zeigen das Haus in 3D mit den Zonen, der Sonne von jetzt oder von einem beliebigen Tag und einer
 beliebigen Uhrzeit und den Strahlen, die eine Zone erreichen. So siehst du, was der Adapter sieht. Trage über dem Plan
-Tag und Uhrzeit ein, um dorthin zu springen; „Jetzt“ führt zurück. **Licht hervorheben** zeichnet das Haus blass und
+Tag und Uhrzeit ein, um dorthin zu springen; „Jetzt“ führt zurück. Es gilt die Zeit des ioBroker-Servers; läuft der in UTC, die deines Browsers. **Licht hervorheben** zeichnet das Haus blass und
 grau: Dann ist am besten zu erkennen, wohin die Sonne fällt.
 
 ![Beispiel: direktes Sonnenlicht und Sonnenlicht über einen Spiegel](../../img/example-mirror.png)
@@ -50,6 +50,12 @@ einfällt; orange markiert die Fenster, die Sonnenschutz verlangen.*
   Sensor kann aber auch nur für einzelne Fenster gelten. Jeder Sensor hat zwei Grenzen: Er stimmt ab der ersten zu
   und so lange, bis der Wert die zweite unterschritten hat. Ist die erste Grenze kleiner als die zweite, zählt er
   andersherum (ein Wert, der niedrig bleiben muss, zum Beispiel Wind). Alle aktiven Sensoren müssen zustimmen.
+- **Scheint die Sonne? (optional)** Das kann ein Lichtsensor im Freien erkennen. Schalte in seiner Zeile „Erkennt, ob
+  die Sonne scheint“ ein, trage seine Höhe ein und zieh seinen Punkt im Plan dorthin, wo er hängt. Der Adapter
+  berücksichtigt dann, dass abends weniger Licht ankommt. Bei einem Sensor in Lux trägt er passende Grenzen ein (50000
+  und 30000). Liegt der Sensor im Schatten des Hauses oder steht die Sonne sehr tief, kann er nichts erkennen: Dann
+  gilt, was er zuletzt gesehen hat, bis die Sonne untergegangen ist. Wolken, die in dieser Zeit aufziehen, bemerkt er
+  nicht. Morgens muss er erst einmal Sonne sehen.
 - **Bestätigte Werte.** Von den States der Sensoren und Rollläden zählen nur bestätigte Werte (`ack`); ein
   unbestätigter ist ein Befehl, den noch niemand ausgeführt hat. States in `0_userdata.0` zählen immer, dort müssen
   Skripte also nichts bestätigen.

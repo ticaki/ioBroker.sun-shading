@@ -41,6 +41,8 @@ export const COLORS = {
     select: '#1976d2',
     slab: '#b0bec5',
     obstacle: '#7e57c2',
+    /** a light sensor in the shade; in the sun it has the colour of the sun */
+    sensorShaded: '#78909c',
 } as const;
 
 /** Translate and fill in {placeholders}. */

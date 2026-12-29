@@ -26,6 +26,7 @@ import {
 } from '@mui/material';
 import { FitScreen, Pause, PlayArrow, Refresh } from '@mui/icons-material';
 import { ownMirror, trackedMirrors } from '../../src/lib/mirrors';
+import { sensorSun, type SensorPlace } from '../../src/lib/sensor-light';
 import { withObstacles, type Obstacle } from '../../src/lib/obstacles';
 import { buildOwnScene, OWN_FLOOR, readOwnPlan, type OwnPlan } from '../../src/lib/own-plan';
 import type { Scene, SceneOptions } from '../../src/lib/scene';
@@ -49,6 +50,7 @@ import PlanView from './PlanView';
 import { litShare } from './sampling';
 import SceneView, { type SceneShow, type Shown } from './SceneView';
 import { clockMinutes, clockText, dayText, minutesOf, timeOf } from './sun-time';
+import { loadView, storeView } from './view-store';
 import { windowLabel } from './WindowSelect';
 import { addZone, changeZone, duplicateZone, freeName } from './zone-edit';
 import ZoneForm from './ZoneForm';
@@ -70,6 +72,8 @@ export interface EditorPageProps {
     sceneOptions: SceneOptions;
     /** where the house stands; undefined if the system settings do not say */
     position?: { latitude: number; longitude: number };
+    /** time zone of the house: day and time are shown and typed in with it */
+    zone: string;
     onSource: (source: PlanSource) => void;
     onReload: () => void;
     onZones: (zones: Zone[]) => void;
@@ -77,6 +81,9 @@ export interface EditorPageProps {
     onMirrors: (keys: string[]) => void;
     onOwnMirrors: (mirrors: MirrorSetting[]) => void;
     onObstacles: (obstacles: Obstacle[]) => void;
+    /** the light sensors that have a place in the plan, with their row in the settings */
+    lightSensors: { index: number; name: string; place: SensorPlace }[];
+    onLightSensor: (index: number, place: SensorPlace) => void;
     onOwnPlan: (plan: OwnPlan) => void;
 }
 
@@ -149,29 +156,36 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
     // what is being dragged, until the mouse lets go
     const [draggedZone, setDraggedZone] = React.useState<Zone>();
     const [draggedMirror, setDraggedMirror] = React.useState<MirrorSetting>();
+    const [draggedSensor, setDraggedSensor] = React.useState<{ index: number; place: SensorPlace }>();
     const [draggedObstacle, setDraggedObstacle] = React.useState<Obstacle>();
     const [draggedPlan, setDraggedPlan] = React.useState<OwnPlan>();
     const [fit, setFit] = React.useState(0);
+    const [view] = React.useState(loadView);
     const [show, setShow] = React.useState<SceneShow>({
-        roof: 'glass',
-        ceilings: 'glass',
-        furniture: true,
-        rays: true,
-        patches: true,
+        roof: view.roof,
+        ceilings: view.ceilings,
+        furniture: view.furniture,
+        rays: view.rays,
+        patches: view.patches,
         hiddenFloors: [],
     });
     // the roof is taken away like a floor; how it looks while it is there is kept
-    const [roofOn, setRoofOn] = React.useState(true);
+    const [roofOn, setRoofOn] = React.useState(view.roofOn);
     const sceneShow = React.useMemo<SceneShow>(() => (roofOn ? show : { ...show, roof: 'hidden' }), [show, roofOn]);
+    const { zone } = props;
     const [mode, setMode] = React.useState<'now' | 'pick'>('now');
     const [now, setNow] = React.useState(() => Date.now());
-    const [day, setDay] = React.useState(() => dayText(Date.now()));
-    const [minutes, setMinutes] = React.useState(() => minutesOf(Date.now()));
+    const [day, setDay] = React.useState(() => dayText(Date.now(), zone));
+    const [minutes, setMinutes] = React.useState(() => minutesOf(Date.now(), zone));
     /** the time field while nothing complete stands in it */
     const [noClock, setNoClock] = React.useState(false);
     const [playing, setPlaying] = React.useState(false);
     /** the house drawn dim, so that the light stands out */
-    const [spotlight, setSpotlight] = React.useState(false);
+    const [spotlight, setSpotlight] = React.useState(view.spotlight);
+    React.useEffect(() => {
+        const { roof, ceilings, furniture, rays, patches: sunlight } = show;
+        storeView({ roof, ceilings, furniture, rays, patches: sunlight, roofOn, spotlight });
+    }, [show, roofOn, spotlight]);
     const [results, setResults] = React.useState(EMPTY);
     const [patches, setPatches] = React.useState<Patches>();
 
@@ -236,10 +250,11 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
         setSelection(undefined);
     }, [own]);
 
-    const time = mode === 'now' ? now : (timeOf(day, minutes) ?? now);
+    const time = mode === 'now' ? now : (timeOf(day, minutes, zone) ?? now);
+    const timeText = new Date(time).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short', timeZone: zone });
     // the fields always show the time the sun is drawn for; changing one of them goes there
-    const shownDay = mode === 'now' ? dayText(now) : day;
-    const shownMinutes = mode === 'now' ? minutesOf(now) : minutes;
+    const shownDay = mode === 'now' ? dayText(now, zone) : day;
+    const shownMinutes = mode === 'now' ? minutesOf(now, zone) : minutes;
     const goTo = (toDay: string, toMinutes: number): void => {
         setDay(toDay);
         setMinutes(toMinutes);
@@ -250,6 +265,12 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
         [time, props.position],
     );
     const up = !!sun && sun.elevation > 0;
+    const planSensors = props.lightSensors.map(s => {
+        const place = draggedSensor?.index === s.index ? draggedSensor.place : s.place;
+        const { position } = props;
+        const seen = scene && position && sensorSun(scene, place, time, position, { doorsOpen: settings.doorsOpen });
+        return { ...s, place, lit: seen?.sees === 'sun' };
+    });
     const north = scene?.north;
     const toSun = React.useMemo(
         () => (north !== undefined && sun && up ? sunVector(sun, north) : undefined),
@@ -724,7 +745,7 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
                     variant="body2"
                     data-testid="sun-text"
                 >
-                    {new Date(time).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' })}
+                    {timeText}
                     {sun &&
                         ` · ${t('sunAzimuth')} ${formatNumber(sun.azimuth, lang, 1)}° · ${t('sunElevation')} ${formatNumber(sun.elevation, lang, 1)}°`}
                 </Typography>
@@ -829,6 +850,7 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
                         zones={zones}
                         ownMirrors={ownMirrors}
                         obstacles={obstacles}
+                        sensors={planSensors}
                         plan={plan}
                         tool={tool}
                         selection={selection}
@@ -867,6 +889,12 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
                                 changeObstacle(obstacle.id, obstacle);
                             }
                         }}
+                        onSensor={(index, place, done) => {
+                            setDraggedSensor(done ? undefined : { index, place });
+                            if (done) {
+                                props.onLightSensor(index, place);
+                            }
+                        }}
                         onPlan={onPlan}
                         onCreateZone={createZone}
                         onCreateObstacle={createObstacle}
@@ -892,25 +920,53 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
                         {check('patches', t('showPatches'))}
                         {check('rays', t('showRays'))}
                     </Box>
-                    <SceneView
-                        scene={scene}
-                        zones={zones}
-                        results={results}
-                        patches={patches}
-                        litWindows={litWindows}
-                        selected={selection?.kind === 'zone' ? selection.id : undefined}
-                        hotZones={hotZones}
-                        hotWindows={hotWindows}
-                        mirrors={mirrorList}
-                        viewKey={`${viewKey}|${fit}`}
-                        toSun={toSun}
-                        show={sceneShow}
-                        spotlight={spotlight}
-                        doorsOpen={settings.doorsOpen}
-                        dark={props.dark}
-                        height={VIEW_HEIGHT}
-                        noWebgl={t('sceneNoWebgl')}
-                    />
+                    <Box sx={{ position: 'relative' }}>
+                        <SceneView
+                            scene={scene}
+                            zones={zones}
+                            results={results}
+                            patches={patches}
+                            litWindows={litWindows}
+                            selected={selection?.kind === 'zone' ? selection.id : undefined}
+                            hotZones={hotZones}
+                            hotWindows={hotWindows}
+                            mirrors={mirrorList}
+                            viewKey={`${viewKey}|${fit}`}
+                            toSun={toSun}
+                            show={sceneShow}
+                            spotlight={spotlight}
+                            doorsOpen={settings.doorsOpen}
+                            dark={props.dark}
+                            height={VIEW_HEIGHT}
+                            noWebgl={t('sceneNoWebgl')}
+                        />
+                        <Typography
+                            variant="body2"
+                            sx={{
+                                position: 'absolute',
+                                top: 8,
+                                left: 8,
+                                px: 1,
+                                py: 0.25,
+                                borderRadius: 1,
+                                bgcolor: 'background.paper',
+                                opacity: 0.85,
+                                // the view below is turned with the mouse
+                                pointerEvents: 'none',
+                            }}
+                            data-testid="scene-time"
+                        >
+                            {mode === 'now' && (
+                                <Box
+                                    component="span"
+                                    sx={{ color: 'error.main', fontWeight: 'bold', mr: 1 }}
+                                >
+                                    {t('sunLive')}
+                                </Box>
+                            )}
+                            {timeText}
+                        </Typography>
+                    </Box>
                     <Box sx={{ px: 1, display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
                         {floors.length > 1 && (
                             <Typography

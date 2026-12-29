@@ -3,6 +3,7 @@ import { Box } from '@mui/material';
 import type { Obstacle } from '../../src/lib/obstacles';
 import type { OwnPlan } from '../../src/lib/own-plan';
 import type { Scene } from '../../src/lib/scene';
+import type { SensorPlace } from '../../src/lib/sensor-light';
 import type { MirrorSetting } from '../../src/lib/settings';
 import type { SunPosition } from '../../src/lib/sun';
 import { zoneCorners, type Zone } from '../../src/lib/zones';
@@ -51,6 +52,9 @@ import {
     type View,
 } from './plan-geometry';
 
+/** A light sensor that has a place: its row in the settings and whether the sun shines on it. */
+export type PlanSensor = { index: number; name: string; place: SensorPlace; lit: boolean };
+
 export interface PlanViewProps {
     scene: Scene;
     /** id of the floor that is shown */
@@ -60,6 +64,8 @@ export interface PlanViewProps {
     ownMirrors: MirrorSetting[];
     /** the boxes the user put in that let no sun through */
     obstacles: Obstacle[];
+    /** the light sensors outdoors, shown on every floor */
+    sensors: PlanSensor[];
     /** the plan the user draws himself; undefined with a plan of home3d, which cannot be changed here */
     plan?: OwnPlan;
     tool: Tool;
@@ -96,6 +102,7 @@ export interface PlanViewProps {
     onZone: (zone: Zone, done: boolean) => void;
     onMirror: (mirror: MirrorSetting, done: boolean) => void;
     onObstacle: (obstacle: Obstacle, done: boolean) => void;
+    onSensor: (index: number, place: SensorPlace, done: boolean) => void;
     /** the own plan while something of it is moved (`done` false), and when it has changed for good */
     onPlan: (plan: OwnPlan, done: boolean, select?: OwnPick) => void;
     onCreateZone: (box: PlanBox) => void;
@@ -115,6 +122,7 @@ type Drag =
     | { kind: 'size'; zone: Boxed; handle: Handle; now: Boxed }
     | { kind: 'turn'; zone: Boxed; now: Boxed }
     | { kind: 'mirror'; mirror: MirrorSetting; from: Point | null; now: MirrorSetting }
+    | { kind: 'sensor'; index: number; place: SensorPlace; from: Point; now: SensorPlace }
     | {
           kind: 'own';
           plan: OwnPlan;
@@ -192,6 +200,7 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
             ...walls.flatMap(w => w.footprint),
             ...outdoor.flatMap(w => w.footprint),
             ...rooms.flatMap(r => r.points),
+            ...props.sensors.map((s): Point => [s.place.x, s.place.z]),
         ]);
         // an empty sheet: a few metres around the origin
         setView(fitView(bounds ?? [-6, -4, 6, 4], width, props.height));
@@ -278,6 +287,10 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
         if (drag.kind === 'mirror') {
             if (drag.now !== drag.mirror) {
                 props.onMirror(drag.mirror, true);
+            }
+        } else if (drag.kind === 'sensor') {
+            if (drag.now !== drag.place) {
+                props.onSensor(drag.index, drag.place, true);
             }
         } else if (drag.kind === 'own') {
             if (drag.now !== drag.plan) {
@@ -379,6 +392,11 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
                 return;
             }
         }
+        const sensor = props.sensors.find(x => near([x.place.x, x.place.z], p));
+        if (sensor) {
+            setDrag({ kind: 'sensor', index: sensor.index, place: sensor.place, from: p, now: sensor.place });
+            return;
+        }
         const mirror = mirrorsHere.find(m => alongSegment(...paneEnds(m), p).distance <= reach);
         if (mirror) {
             props.onSelect({ kind: 'mirror', id: mirror.id });
@@ -443,6 +461,14 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
                 : { ...drag.mirror, rotation: rotationTowards(drag.mirror, p) };
             setDrag({ ...drag, now });
             props.onMirror(now, false);
+        } else if (drag.kind === 'sensor') {
+            const now = {
+                ...drag.place,
+                x: roundCm(drag.place.x + p[0] - drag.from[0]),
+                z: roundCm(drag.place.z + p[1] - drag.from[1]),
+            };
+            setDrag({ ...drag, now });
+            props.onSensor(drag.index, now, false);
         } else if (drag.kind === 'own') {
             const { what } = drag;
             let now: OwnPlan;
@@ -517,6 +543,10 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
             }
         } else if (drag.kind === 'mirror') {
             props.onMirror(drag.now, true);
+        } else if (drag.kind === 'sensor') {
+            if (drag.now !== drag.place) {
+                props.onSensor(drag.index, drag.now, true);
+            }
         } else if (drag.kind === 'own') {
             props.onPlan(drag.now, true);
         } else {
@@ -941,6 +971,42 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
                                 </>
                             )}
                             <title>{m.name}</title>
+                        </g>
+                    );
+                })}
+                {props.sensors.map(s => {
+                    const [x, y] = toScreen(view, [s.place.x, s.place.z]);
+                    return (
+                        <g
+                            key={s.index}
+                            data-testid={`plan-sensor-${s.index}`}
+                            data-lit={s.lit || undefined}
+                            style={{ cursor: drawing ? 'crosshair' : 'move' }}
+                        >
+                            <circle
+                                cx={x}
+                                cy={y}
+                                r={8}
+                                fill={s.lit ? COLORS.sun : COLORS.sensorShaded}
+                                stroke={ink}
+                                strokeWidth={1.5}
+                            />
+                            <circle
+                                cx={x}
+                                cy={y}
+                                r={2.5}
+                                fill={ink}
+                            />
+                            <text
+                                x={x + 12}
+                                y={y}
+                                dominantBaseline="middle"
+                                fontSize={12}
+                                fill={ink}
+                                pointerEvents="none"
+                            >
+                                {s.name}
+                            </text>
                         </g>
                     );
                 })}

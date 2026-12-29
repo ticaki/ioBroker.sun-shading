@@ -5,6 +5,7 @@
 
 import type { Obstacle } from './obstacles';
 import { EMPTY_PLAN, readOwnPlan, type OwnPlan } from './own-plan';
+import type { SensorPlace } from './sensor-light';
 import type { Zone } from './zones';
 
 /**
@@ -71,6 +72,8 @@ export type SensorRule = {
     /** keys of the windows it decides for; empty = all windows */
     windows: string[];
     enabled: boolean;
+    /** only for a light sensor outdoors: its limits then count for a surface that faces the sun, see sensorSun() */
+    place?: SensorPlace;
 };
 
 export type EndAction = 'restore' | 'open' | 'none';
@@ -165,6 +168,30 @@ function number(v: unknown, fallback: number, min = -1e6, max = 1e6): number {
  */
 function keys(v: unknown): string[] {
     return Array.isArray(v) ? v.filter(k => typeof k === 'string' && k).map(k => String(k)) : [];
+}
+
+/**
+ * Where a light sensor is, or undefined if it has no place in the plan.
+ *
+ * @param v what is stored
+ */
+export function readSensorPlace(v: unknown): SensorPlace | undefined {
+    if (!isRecord(v)) {
+        return undefined;
+    }
+    const x = number(v.x, NaN);
+    const z = number(v.z, NaN);
+    if (Number.isNaN(x) || Number.isNaN(z)) {
+        return undefined;
+    }
+    return {
+        floor: text(v.floor),
+        x,
+        z,
+        height: number(v.height, 0, -100, 100),
+        tilt: number(v.tilt, 0, 0, 90),
+        direction: ((number(v.direction, 180) % 360) + 360) % 360,
+    };
 }
 
 /**
@@ -340,14 +367,18 @@ export function readSettings(native: unknown): Settings {
         minElevation: number(n.minElevation, d.minElevation, 0, 90),
         sensors: (Array.isArray(n.sensors) ? n.sensors : [])
             .filter(isRecord)
-            .map(s => ({
-                id: text(s.id).trim(),
-                name: text(s.name),
-                on: number(s.on, 0),
-                off: number(s.off, number(s.on, 0)),
-                windows: keys(s.windows),
-                enabled: s.enabled !== false,
-            }))
+            .map(s => {
+                const place = readSensorPlace(s.place);
+                return {
+                    id: text(s.id).trim(),
+                    name: text(s.name),
+                    on: number(s.on, 0),
+                    off: number(s.off, number(s.on, 0)),
+                    windows: keys(s.windows),
+                    enabled: s.enabled !== false,
+                    ...(place && { place }),
+                };
+            })
             .filter(s => s.id),
         mirrors: keys(n.mirrors),
         ownMirrors: (Array.isArray(n.ownMirrors) ? n.ownMirrors : [])

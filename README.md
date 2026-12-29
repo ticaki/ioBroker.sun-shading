@@ -40,7 +40,7 @@ and add slabs (a ceiling, a canopy, a balcony) with their heights.
 
 The settings show the house in 3D with the zones, the sun of now or of any day and time, and the rays that reach a
 zone, so you can see what the adapter sees. Type a day and a time above the plan to go there; "Now"
-leads back. **Highlight the light** draws the house dim and grey: this shows best where the sun falls.
+leads back. The time is that of the ioBroker server; if that runs in UTC, that of your browser. **Highlight the light** draws the house dim and grey: this shows best where the sun falls.
 
 ![Example: direct sunlight and sunlight by way of a mirror](img/example-mirror.png)
 
@@ -56,6 +56,11 @@ orange ones mark the windows that ask for sun protection.*
   from a sensor of your own or from a weather adapter. Usually one state decides for the whole house; a sensor can
   also be set for some windows only. Each has two limits. It agrees from the first one on and until the value has passed the second; with the first
   below the second it counts the other way round (a value that must stay low). All active sensors must agree.
+- **Is the sun shining? (optional)** A light sensor outdoors can tell. Switch on "Tells whether the sun shines" in its
+  row, enter its height and drag its dot in the plan to where it hangs. The adapter then allows for less light arriving
+  in the evening. For a sensor in lux it enters limits that fit (50000 and 30000). While the sensor is in the shade of
+  the house, or the sun is very low, it cannot tell: then what it saw last counts, until the sun has set. Clouds that
+  come up in this time go unnoticed. In the morning it has to see the sun first.
 - **Confirmed values.** Of the states of sensors and shutters only confirmed values count (`ack`), an unconfirmed one
   is a command nobody has carried out yet. States in `0_userdata.0` always count, so scripts need not confirm there.
 - **How often.** The sun is followed every 60 seconds; the settings can change that. Sensors and waiting times are
@@ -210,6 +215,10 @@ Mastershort, Denis Haev, psychoschurik), so that the house is the one home3d dra
 ### **WORK IN PROGRESS**
 - (ticaki) "Highlight the light" above the plan and the 3D view: the house is drawn dim and grey, so that it is easy to see where the sun falls; in 3D the light behind walls shimmers through
 - (ticaki) Day and time of the sun can always be typed in above the plan, not only after "Choose time"
+- (ticaki) The 3D view shows the day and time the sun is drawn for, with "Live" while it is the current time
+- (ticaki) A light sensor outdoors can tell whether the sun shines: with its place in the plan the adapter allows for the low sun of the evening, and while the sensor is in the shade of the house, what it saw last counts
+- (ticaki) Day and time in the settings are those of the ioBroker server; before, a browser that hides its time zone (LibreWolf, for example) showed the sun of another hour
+- (ticaki) The browser remembers what is shown: roof, ceilings, furniture, rays, sunlight and "Highlight the light"
 - (ticaki) Doors with glass: a glass door or a sliding door in an outer wall counts as a window, a front door with glass or sidelights lets the sun in through its glass. These doors have the states of a window and can have a shutter. A glass door between two rooms lets the sun through when doors count as closed, too
 - (ticaki) A door in an outer wall always counts as shut; before, the sun shone through a closed front door if doors counted as open
 - (ticaki) The sun that comes in through a passage in an outer wall is shown in the plan and in 3D; shut doors are drawn

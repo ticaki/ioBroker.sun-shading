@@ -21,6 +21,7 @@ __export(settings_exports, {
   DEFAULT_SETTINGS: () => DEFAULT_SETTINGS,
   readMirror: () => readMirror,
   readObstacle: () => readObstacle,
+  readSensorPlace: () => readSensorPlace,
   readSettings: () => readSettings,
   readZone: () => readZone,
   rhythm: () => rhythm,
@@ -63,6 +64,24 @@ function number(v, fallback, min = -1e6, max = 1e6) {
 }
 function keys(v) {
   return Array.isArray(v) ? v.filter((k) => typeof k === "string" && k).map((k) => String(k)) : [];
+}
+function readSensorPlace(v) {
+  if (!isRecord(v)) {
+    return void 0;
+  }
+  const x = number(v.x, NaN);
+  const z = number(v.z, NaN);
+  if (Number.isNaN(x) || Number.isNaN(z)) {
+    return void 0;
+  }
+  return {
+    floor: text(v.floor),
+    x,
+    z,
+    height: number(v.height, 0, -100, 100),
+    tilt: number(v.tilt, 0, 0, 90),
+    direction: (number(v.direction, 180) % 360 + 360) % 360
+  };
 }
 function safeId(v) {
   return v.replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "") || "_";
@@ -191,14 +210,18 @@ function readSettings(native) {
     delayOff: number(n.delayOff, d.delayOff, 0, 1440),
     endAction: end,
     minElevation: number(n.minElevation, d.minElevation, 0, 90),
-    sensors: (Array.isArray(n.sensors) ? n.sensors : []).filter(isRecord).map((s) => ({
-      id: text(s.id).trim(),
-      name: text(s.name),
-      on: number(s.on, 0),
-      off: number(s.off, number(s.on, 0)),
-      windows: keys(s.windows),
-      enabled: s.enabled !== false
-    })).filter((s) => s.id),
+    sensors: (Array.isArray(n.sensors) ? n.sensors : []).filter(isRecord).map((s) => {
+      const place = readSensorPlace(s.place);
+      return {
+        id: text(s.id).trim(),
+        name: text(s.name),
+        on: number(s.on, 0),
+        off: number(s.off, number(s.on, 0)),
+        windows: keys(s.windows),
+        enabled: s.enabled !== false,
+        ...place && { place }
+      };
+    }).filter((s) => s.id),
     mirrors: keys(n.mirrors),
     ownMirrors: (Array.isArray(n.ownMirrors) ? n.ownMirrors : []).map((m) => readMirror(m, usedMirrors)).filter((m) => m !== null),
     obstacles: (Array.isArray(n.obstacles) ? n.obstacles : []).map((o) => readObstacle(o, usedObstacles)).filter((o) => o !== null),
@@ -215,6 +238,7 @@ function readSettings(native) {
   DEFAULT_SETTINGS,
   readMirror,
   readObstacle,
+  readSensorPlace,
   readSettings,
   readZone,
   rhythm,

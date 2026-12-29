@@ -4,6 +4,7 @@ import { buildOwnScene } from '../../src/lib/own-plan';
 import { buildScene, type Scene, type SceneOptions } from '../../src/lib/scene';
 import { readSettings, type PlanSource, type Settings } from '../../src/lib/settings';
 import type { Translate } from './look';
+import { coordinate } from './sun-time';
 import { listInstances, listProjects, LoadError, loadPlanFile, type PlanSocket } from './plan-load';
 
 export interface PlanState extends ConfigGenericState {
@@ -14,12 +15,15 @@ export interface PlanState extends ConfigGenericState {
     /** why there is none, already translated */
     planError?: string;
     loading: boolean;
+    /** time zone of the house, once the adapter has told it */
+    zone?: string;
 }
 
 /** What both tabs need: the settings as the adapter reads them, and the house of the plan that is chosen. */
 export default abstract class PlanComponent extends ConfigGeneric<ConfigGenericProps, PlanState> {
     /** only the editor writes the instance and the project it found into the settings */
     protected readonly fillsSource: boolean = false;
+    private positionOf?: { latitude: unknown; longitude: unknown; position?: { latitude: number; longitude: number } };
     private mounted = false;
     private loads = 0;
     private settingsOf?: { data: unknown; settings: Settings };
@@ -29,6 +33,23 @@ export default abstract class PlanComponent extends ConfigGeneric<ConfigGenericP
     constructor(props: ConfigGenericProps) {
         super(props);
         this.state = { ...this.state, instances: [], projects: [], loading: true };
+    }
+
+    /** Where the house stands, from the system settings. */
+    protected get position(): { latitude: number; longitude: number } | undefined {
+        const { latitude, longitude } = this.props.oContext.systemConfig ?? {};
+        let known = this.positionOf;
+        if (!known || known.latitude !== latitude || known.longitude !== longitude) {
+            const lat = coordinate(latitude, 90);
+            const lon = coordinate(longitude, 180);
+            known = {
+                latitude,
+                longitude,
+                position: lat === undefined || lon === undefined ? undefined : { latitude: lat, longitude: lon },
+            };
+            this.positionOf = known;
+        }
+        return known.position;
     }
 
     protected get socket(): ConfigGenericProps['oContext']['socket'] {

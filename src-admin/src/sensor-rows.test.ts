@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { changeSensor, isInverted, newSensor, sensorRows, sunlightState } from './sensor-rows.ts';
+import { changeSensor, isInverted, isLux, newSensor, readSaid, sensorRows, sunlightState } from './sensor-rows.ts';
 
 void describe('sensors', () => {
     void it('a row without a state is kept, what is no row is not', () => {
@@ -12,6 +12,18 @@ void describe('sensors', () => {
             ],
         );
         assert.deepEqual(sensorRows(undefined), []);
+    });
+    void it('the place of a light sensor is kept', () => {
+        const place = { floor: 'f', x: 1, z: 2, height: 0, tilt: 0, direction: 180 };
+        assert.deepEqual(sensorRows([{ id: 'a.b', place }])[0].place, place);
+        assert.equal('place' in sensorRows([{ id: 'a.b', place: 5 }])[0], false);
+    });
+    void it('lux is recognised by its unit', () => {
+        assert.deepEqual(['lx', ' Lux', 'W/m²', '', undefined].map(isLux), [true, true, false, false, false]);
+    });
+    void it('what the adapter says about the sensors', () => {
+        assert.deepEqual(readSaid('{"a.b":true,"c":1,"d":false}'), { 'a.b': true, d: false });
+        assert.deepEqual([readSaid(undefined), readSaid('['), readSaid('null')], [{}, {}, {}]);
     });
     void it('one row changes', () => {
         const rows = [newSensor('a'), newSensor('b')];

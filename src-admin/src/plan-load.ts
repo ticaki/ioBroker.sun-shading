@@ -8,6 +8,8 @@ export interface PlanSocket {
     readDir(namespace: string | null, path: string): Promise<{ file: string; isDir: boolean }[]>;
     fileExists(adapter: string, filename: string): Promise<boolean>;
     readFile(namespace: string | null, fileName: string, base64?: boolean): Promise<unknown>;
+    getObject(id: string): Promise<{ common?: { unit?: unknown } } | null | undefined>;
+    getState(id: string): Promise<{ val: unknown } | null | undefined>;
 }
 
 export const PLAN_FILE = 'data.json';

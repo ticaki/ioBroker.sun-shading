@@ -27,6 +27,15 @@ const socket = {
     getAdapterInstances: (): Promise<{ _id: string }[]> => Promise.resolve([{ _id: 'system.adapter.home3d.0' }]),
     readDir: (): Promise<{ file: string; isDir: boolean }[]> => Promise.resolve([{ file: 'default', isDir: true }]),
     fileExists: (): Promise<boolean> => Promise.resolve(true),
+    getObject: (): Promise<unknown> => Promise.resolve({ common: { unit: 'lx' } }),
+    getState: (_id: string): Promise<{ val: unknown }> =>
+        Promise.resolve({
+            val: _id.endsWith('.info.timezone')
+                ? query.get('zone')
+                : _id.endsWith('.info.sensors')
+                  ? '{"a.0.lux":true}'
+                  : 14000,
+        }),
     readFile: async (): Promise<{ file: string; mimeType: string }> => {
         const answer = await fetch('/__plan/data.json');
         if (!answer.ok) {

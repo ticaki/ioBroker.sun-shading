@@ -126,6 +126,9 @@ tests.integration(path.join(__dirname, '..'), {
                     async () => (await value(harness, `${NS}.windows.eg_w1.position`)) === 20,
                 );
                 expect(await value(harness, `${NS}.info.connection`)).to.equal(true);
+                expect(await value(harness, `${NS}.info.timezone`)).to.equal(
+                    new Intl.DateTimeFormat().resolvedOptions().timeZone,
+                );
                 expect(await value(harness, `${NS}.zones.desk.sunlit`)).to.equal(true);
                 expect(JSON.parse(await value(harness, `${NS}.zones.desk.windows`))).to.deep.equal(['eg/w1']);
                 expect(await value(harness, `${NS}.zones.desk.share`)).to.be.greaterThan(0);
@@ -170,6 +173,30 @@ tests.integration(path.join(__dirname, '..'), {
                 expect(Date.now() - started).to.be.lessThan(55000);
                 expect(await value(harness, `${NS}.windows.eg_w1.demand`)).to.equal(0);
                 expect(await value(harness, `${NS}.windows.eg_w1.share`)).to.be.greaterThan(0);
+            });
+        });
+
+        suite('a light sensor with a place in the plan', getHarness => {
+            it('counts for a surface that faces the sun', async function () {
+                this.timeout(90000);
+                const harness = getHarness();
+                const sensor = '0_userdata.0.flat';
+                await harness.objects.setObjectAsync(sensor, {
+                    type: 'state',
+                    common: { name: 'Lux', type: 'number', role: 'value.brightness', read: true, write: true },
+                    native: {},
+                });
+                await harness.states.setStateAsync(sensor, { val: 20000, ack: true });
+                // the sun stands 30° high: a sensor that lies flat gets half of what a surface facing the sun gets
+                const place = { floor: 'eg', x: 2, z: 7, height: 2, tilt: 0, direction: 180 };
+                await start(harness, {
+                    sensors: [{ id: sensor, name: 'Lux', on: 35000, off: 30000, windows: [], enabled: true, place }],
+                });
+                const demand = async () => value(harness, `${NS}.windows.eg_w1.demand`);
+                await until('the sensor agrees', async () => (await demand()) === 100);
+                expect(JSON.parse(await value(harness, `${NS}.info.sensors`))).to.deep.equal({ [sensor]: true });
+                await harness.states.setStateAsync(sensor, { val: 10000, ack: true });
+                await until('the sensor does not agree any more', async () => (await demand()) === 0);
             });
         });
 

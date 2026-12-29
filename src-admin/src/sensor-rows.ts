@@ -1,7 +1,17 @@
 /** Pure helpers for the table of the sensors: the rows as they are stored, also while one is still empty. No React. */
 
+import type { SensorPlace } from '../../src/lib/sensor-light';
+
 /** A row of the table; like a sensor of the adapter, but its state may still be missing. */
-export type SensorRow = { id: string; name: string; on: number; off: number; windows: string[]; enabled: boolean };
+export type SensorRow = {
+    id: string;
+    name: string;
+    on: number;
+    off: number;
+    windows: string[];
+    enabled: boolean;
+    place?: SensorPlace;
+};
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const number = (v: unknown): number => {
@@ -22,6 +32,8 @@ export function sensorRows(stored: unknown): SensorRow[] {
         off: number(s.off ?? s.on),
         windows: Array.isArray(s.windows) ? s.windows.filter(k => typeof k === 'string' && k).map(k => String(k)) : [],
         enabled: s.enabled !== false,
+        // checked where it is used, by readSensorPlace()
+        ...(isRecord(s.place) && { place: s.place as SensorPlace }),
     }));
 }
 
@@ -33,6 +45,26 @@ export function newSensor(id = '', name = ''): SensorRow {
 /** The rows with one changed. */
 export function changeSensor(rows: readonly SensorRow[], index: number, patch: Partial<SensorRow>): SensorRow[] {
     return rows.map((row, i) => (i === index ? { ...row, ...patch } : row));
+}
+
+/** Limits for a light sensor in lux that tells whether the sun shines; checked with the values of a weather station. */
+export const SUN_LUX = { on: 50000, off: 30000 };
+
+/** The unit of a state is lux. */
+export function isLux(unit: unknown): boolean {
+    return typeof unit === 'string' && /^(lx|lux)$/i.test(unit.trim());
+}
+
+/** What the adapter stores about its sensors: per state whether it agrees. */
+export function readSaid(val: unknown): Record<string, boolean> {
+    try {
+        const said: unknown = JSON.parse(String(val));
+        return isRecord(said)
+            ? Object.fromEntries(Object.entries(said).filter((e): e is [string, boolean] => typeof e[1] === 'boolean'))
+            : {};
+    } catch {
+        return {};
+    }
 }
 
 /** The sensor counts the other way round: its value must stay under a limit. */

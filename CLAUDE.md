@@ -40,6 +40,9 @@ Decisions of the author that shape everything:
   - `obstacles.ts` – the boxes of the user that let no sun through; `withObstacles()` puts them into the scene as
     prisms, in the adapter and in the admin page alike.
   - `mirrors.ts`, `sun.ts`, `settings.ts` (types, defaults and the check of what is stored in `native`).
+  - `sensor-light.ts` – a light sensor with a place in the plan: `sensorSun()` says whether it sees the sun and what its
+    value counts as (value / cosine of the sun on it). In the shade its last decision holds: there sun and clouds look
+    the same to it (checked with measured values of 20 days). The margin of 15 minutes covers an inexact plan.
   - `control.ts` – the state machine of a shutter that is moved directly.
   - `home3d/walls.ts`, `home3d/roof-sections.ts` – **taken over unchanged from home3d (MIT)** so that the house is
     the one home3d draws. Do not edit them: replace them with the newer files of home3d and adapt only the import

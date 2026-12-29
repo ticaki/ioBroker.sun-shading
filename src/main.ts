@@ -12,6 +12,7 @@ import { PlanError, readBuilding } from './lib/plan-read';
 import { trackedMirrors } from './lib/mirrors';
 import { withObstacles } from './lib/obstacles';
 import { buildScene, type Scene, type SceneMirror } from './lib/scene';
+import { sensorSun } from './lib/sensor-light';
 import { readSettings, rhythm, safeId, type Settings } from './lib/settings';
 import { sunPosition, sunVector } from './lib/sun';
 import { stateUsages, windowNames, type UsagesRequest } from './lib/usages';
@@ -55,6 +56,8 @@ class SunShading extends utils.Adapter {
     private shutters: Shutter[] = [];
     private memory: Record<string, ShutterMemory> = {};
     private memoryStored = '';
+    /** what the sensors said last, as it is stored for the settings */
+    private agreesStored = '';
     private place: { latitude: number; longitude: number } | undefined;
     private enabled = true;
     /** per sensor (its place in the settings): whether it agrees to shading */
@@ -175,6 +178,13 @@ class SunShading extends utils.Adapter {
             state('Sun protection switched on', 'boolean', 'switch.enable', { write: true, def: true }),
         );
         await add('info.shutters', state('What the adapter remembers of the blinds', 'string', 'json'));
+        await add('info.sensors', state('What the sensors say, for the settings', 'string', 'json'));
+        await add('info.timezone', state('Time zone of the server, for the settings', 'string', 'text'));
+        await this.setStateChangedAsync(
+            'info.timezone',
+            new Intl.DateTimeFormat().resolvedOptions().timeZone ?? '',
+            true,
+        );
         await add('sun', { type: 'channel', common: { name: 'Sun' }, native: {} });
         await add('sun.azimuth', state('Direction of the sun', 'number', 'value.sun.azimuth', { unit: '°' }));
         await add('sun.elevation', state('Height of the sun', 'number', 'value.sun.elevation', { unit: '°' }));
@@ -386,6 +396,11 @@ class SunShading extends utils.Adapter {
                     this.log.warn(`Mirror ${key} is chosen in the settings, but is not in the plan any more.`);
                 }
             }
+            for (const { place, name, id } of this.settings.sensors) {
+                if (place && !scene.floors.some(f => f.id === place.floor)) {
+                    this.log.warn(`The floor of the light sensor "${name || id}" is not in the plan any more.`);
+                }
+            }
             this.scene = scene;
             this.sunLook = undefined;
             this.log.info(
@@ -438,7 +453,8 @@ class SunShading extends utils.Adapter {
             this.values.delete(id);
         }
         this.settings.sensors.forEach((sensor, index) => {
-            if (sensor.id === id && sensor.enabled) {
+            // what a light sensor with a place says depends on the sun, see askLightSensors()
+            if (sensor.id === id && sensor.enabled && !sensor.place) {
                 // a sensor that has said nothing yet does not hold the blinds back
                 this.agrees.set(
                     index,
@@ -446,6 +462,51 @@ class SunShading extends utils.Adapter {
                 );
             }
         });
+    }
+
+    /**
+     * Whether the light sensors that have a place in the plan agree now. While one stands in the shade of the house
+     * or the sun only grazes it, what it said last holds; every day it has to see the sun first.
+     *
+     * @param scene the house
+     * @param place where the house stands
+     * @param place.latitude its latitude
+     * @param place.longitude its longitude
+     */
+    private askLightSensors(scene: Scene, place: { latitude: number; longitude: number }): void {
+        this.settings.sensors.forEach((sensor, index) => {
+            const value = this.values.get(sensor.id);
+            // one that has said nothing yet does not hold the blinds back
+            if (!sensor.enabled || !sensor.place || value === undefined) {
+                return;
+            }
+            const seen = sensorSun(scene, sensor.place, Date.now(), place, { doorsOpen: this.settings.doorsOpen });
+            const before = this.agrees.get(index) ?? false;
+            if (!seen) {
+                // its floor is gone from the plan: the value as it is
+                this.agrees.set(index, sensorAgrees(before, value, sensor.on, sensor.off));
+            } else if (seen.sees === 'sun') {
+                this.agrees.set(index, sensorAgrees(before, value * seen.factor, sensor.on, sensor.off));
+            } else {
+                this.agrees.set(index, seen.sees === 'night' ? false : before);
+            }
+        });
+    }
+
+    /** Stores per sensor whether it agrees: the settings show it, above all what one in the shade said last. */
+    private async tellSensors(): Promise<void> {
+        const said: Record<string, boolean> = {};
+        this.settings.sensors.forEach((sensor, index) => {
+            const agrees = this.agrees.get(index);
+            if (sensor.enabled && agrees !== undefined) {
+                said[sensor.id] = agrees;
+            }
+        });
+        const text = JSON.stringify(said);
+        if (text !== this.agreesStored) {
+            await this.setState('info.sensors', text, true);
+            this.agreesStored = text;
+        }
     }
 
     /**
@@ -504,6 +565,8 @@ class SunShading extends utils.Adapter {
         this.busy = true;
         try {
             const { up, needed, shares } = this.sunLook ?? (await this.followSun(this.scene, this.place));
+            this.askLightSensors(this.scene, this.place);
+            await this.tellSensors();
             const now = Date.now();
             const settings = this.settings;
 
