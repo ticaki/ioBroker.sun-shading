@@ -62,7 +62,7 @@
     "planFit": "Pokaż całe piętro",
     "planHelp_mirror": "Kliknij na planie, aby wstawić tam lustro. Potem można je przesuwać i obracać okrągłym uchwytem.",
     "planHelp_obstacle": "Przeciągnij prostokąt na planie: stanie się nową przeszkodą, która nie przepuszcza słońca.",
-    "planHelp_select": "Kliknij, aby wybrać, przeciągnij, aby przesunąć; uchwyty zmieniają rozmiar, końce lub obrót. Kółko myszy powiększa, przeciąganie po wolnym miejscu przesuwa plan.",
+    "planHelp_select": "Kliknij, aby wybrać, przeciągnij, aby przesunąć; uchwyty zmieniają rozmiar, końce lub obrót. Kółko myszy lub dwa palce powiększają, przeciąganie po wolnym miejscu przesuwa plan.",
     "planHelp_slab": "Klikaj kolejno narożniki płyty; kliknięcie pierwszego narożnika lub dwuklik ją zamyka, Esc anuluje. Płyty to sufit, daszek, balkon lub sąsiedni dom.",
     "planHelp_wall": "Przeciągnij od punktu do punktu, aby narysować ścianę. Mysz przyciąga do 10 cm i do końców ścian.",
     "planHelp_window": "Kliknij ścianę, aby wstawić w nią okno. Potem można je przesuwać wzdłuż ściany.",

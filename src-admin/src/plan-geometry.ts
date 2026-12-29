@@ -58,6 +58,14 @@ export function panBy(view: View, dx: number, dy: number): View {
     return { ...view, x: view.x - dx / view.scale, z: view.z - dy / view.scale };
 }
 
+/** Two fingers that move from one pair of places on the screen to another: what lies under them stays under them. */
+export function pinchView(view: View, from: readonly [Point, Point], to: readonly [Point, Point]): View {
+    const middle = ([a, b]: readonly [Point, Point]): Point => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const apart = ([a, b]: readonly [Point, Point]): number => Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]));
+    const [m0, m1] = [middle(from), middle(to)];
+    return panBy(zoomAt(view, m0, apart(to) / apart(from)), m1[0] - m0[0], m1[1] - m0[1]);
+}
+
 /** x0, z0, x1, z1 around points; null without any. */
 export function boundsOf(points: readonly Point[]): [number, number, number, number] | null {
     if (!points.length) {

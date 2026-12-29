@@ -62,7 +62,7 @@
     "planFit": "Ganze Etage zeigen",
     "planHelp_mirror": "In den Grundriss klicken, um dort einen Spiegel einzufügen. Danach lässt er sich verschieben und am runden Griff drehen.",
     "planHelp_obstacle": "Im Grundriss ein Rechteck aufziehen: es wird zu einem neuen Hindernis, das keine Sonne durchlässt.",
-    "planHelp_select": "Anklicken zum Auswählen, ziehen zum Verschieben; Griffe ändern Größe, Enden oder Drehung. Mausrad zoomt, Ziehen auf freier Fläche verschiebt den Plan.",
+    "planHelp_select": "Anklicken zum Auswählen, ziehen zum Verschieben; Griffe ändern Größe, Enden oder Drehung. Mausrad oder zwei Finger zoomen, Ziehen auf freier Fläche verschiebt den Plan.",
     "planHelp_slab": "Ecken der Platte nacheinander anklicken; ein Klick auf die erste Ecke oder ein Doppelklick schließt sie, Esc bricht ab. Platten sind Decke, Vordach, Balkon oder das Nachbarhaus.",
     "planHelp_wall": "Von Punkt zu Punkt ziehen, um eine Wand zu zeichnen. Die Maus rastet auf 10 cm und auf Wandenden ein.",
     "planHelp_window": "Auf eine Wand klicken, um dort ein Fenster einzusetzen. Danach lässt es sich entlang der Wand verschieben.",

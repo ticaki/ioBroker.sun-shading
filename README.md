@@ -182,6 +182,11 @@ Mastershort, Denis Haev, psychoschurik), so that the house is the one home3d dra
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+- (ticaki) The plan in the settings can be zoomed and moved with two fingers on a phone or tablet
+- (ticaki) The windows with their blinds are shown as cards that open on screens the table does not fit on
+- (ticaki) The bar with the tabs of the settings leaves room for the buttons of the admin on small screens
+
 ### 0.2.1 (2026-12-28)
 - (ticaki) The state `position` of a window has the role `value.blind`: it is read-only, `level.blind` is for states that can be written
 

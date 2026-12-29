@@ -62,7 +62,7 @@
     "planFit": "Hele verdieping tonen",
     "planHelp_mirror": "Klik in de plattegrond om daar een spiegel te plaatsen. Daarna kan hij worden verplaatst en met de ronde greep gedraaid.",
     "planHelp_obstacle": "Sleep een rechthoek in de plattegrond: dat wordt een nieuw obstakel dat geen zon doorlaat.",
-    "planHelp_select": "Klik om te selecteren, sleep om te verplaatsen; grepen wijzigen grootte, uiteinden of draaiing. Het muiswiel zoomt, slepen op vrije ruimte verschuift de plattegrond.",
+    "planHelp_select": "Klik om te selecteren, sleep om te verplaatsen; grepen wijzigen grootte, uiteinden of draaiing. Het muiswiel of twee vingers zoomen, slepen op vrije ruimte verschuift de plattegrond.",
     "planHelp_slab": "Klik de hoeken van de plaat na elkaar aan; een klik op de eerste hoek of een dubbelklik sluit ze, Esc annuleert. Platen zijn een plafond, een luifel, een balkon of het buurhuis.",
     "planHelp_wall": "Sleep van punt naar punt om een wand te tekenen. De muis klikt vast op 10 cm en op wanduiteinden.",
     "planHelp_window": "Klik op een wand om daar een raam te plaatsen. Daarna kan het langs de wand worden verschoven.",

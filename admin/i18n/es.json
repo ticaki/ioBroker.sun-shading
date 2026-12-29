@@ -62,7 +62,7 @@
     "planFit": "Mostrar toda la planta",
     "planHelp_mirror": "Haga clic en el plano para colocar allí un espejo. Después puede moverse y girarse con el tirador redondo.",
     "planHelp_obstacle": "Arrastre un rectángulo en el plano: será un nuevo obstáculo que no deja pasar el sol.",
-    "planHelp_select": "Haga clic para seleccionar y arrastre para mover; los tiradores cambian tamaño, extremos o giro. La rueda hace zoom; arrastrar en un espacio libre mueve el plano.",
+    "planHelp_select": "Haga clic para seleccionar y arrastre para mover; los tiradores cambian tamaño, extremos o giro. La rueda o dos dedos hacen zoom; arrastrar en un espacio libre mueve el plano.",
     "planHelp_slab": "Haga clic en las esquinas de la losa una tras otra; un clic en la primera esquina o un doble clic la cierra, Esc cancela. Las losas son un techo, una marquesina, un balcón o la casa vecina.",
     "planHelp_wall": "Arrastre de punto a punto para dibujar una pared. El ratón se ajusta a 10 cm y a los extremos de las paredes.",
     "planHelp_window": "Haga clic en una pared para colocar allí una ventana. Después puede deslizarse a lo largo de la pared.",

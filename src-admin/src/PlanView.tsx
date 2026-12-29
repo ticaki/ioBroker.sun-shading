@@ -38,6 +38,7 @@ import {
     labelPoint,
     moveBox,
     panBy,
+    pinchView,
     pointInBox,
     resizeBox,
     toScreen,
@@ -144,6 +145,12 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
     /** corners of the slab that is being drawn, and where the mouse is */
     const [corners, setCorners] = React.useState<Point[]>([]);
     const [hover, setHover] = React.useState<Point | null>(null);
+    /** the fingers on the plan, by the id of their pointer */
+    const fingers = React.useRef(new Map<number, Point>());
+    /** two fingers zoom: nothing is drawn or moved until all of them are lifted */
+    const pinching = React.useRef(false);
+    /** a finger that will put something in when it is lifted; it could still become a zoom with two fingers */
+    const tap = React.useRef(false);
     const viewNow = React.useRef(view);
     viewNow.current = view;
 
@@ -258,24 +265,29 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
         }
     };
 
-    const onPointerDown = (e: React.PointerEvent): void => {
-        if (e.button !== 0) {
+    /** Drops what is being dragged: what was moved goes back to where it was. */
+    const cancelDrag = (): void => {
+        setDrag(null);
+        if (!drag || drag.kind === 'pan' || drag.kind === 'draw' || drag.kind === 'wall') {
             return;
         }
-        const s = mouse(e);
-        const p = toWorld(view, s);
-        e.currentTarget.setPointerCapture(e.pointerId);
-        if (tool === 'zone' || tool === 'obstacle') {
-            setDrag({ kind: 'draw', what: tool, from: p, to: p });
-            return;
+        if (drag.kind === 'mirror') {
+            if (drag.now !== drag.mirror) {
+                props.onMirror(drag.mirror, true);
+            }
+        } else if (drag.kind === 'own') {
+            if (drag.now !== drag.plan) {
+                props.onPlan(drag.plan, true);
+            }
+        } else if (drag.now !== drag.zone) {
+            moved(drag.zone, true);
         }
+    };
+
+    /** The tools that put something in with one click. */
+    const place = (p: Point): void => {
         if (tool === 'mirror') {
             props.onCreateMirror([roundCm(p[0]), roundCm(p[1])]);
-            return;
-        }
-        if (plan && tool === 'wall') {
-            const from = snap(plan, p, reach);
-            setDrag({ kind: 'wall', from, to: from });
             return;
         }
         if (plan && tool === 'window') {
@@ -292,6 +304,46 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
                 closeSlab(corners);
             } else if (!corners.length || !near(corners[corners.length - 1], corner)) {
                 setCorners([...corners, corner]);
+            }
+        }
+    };
+
+    const onPointerDown = (e: React.PointerEvent): void => {
+        if (e.button !== 0) {
+            return;
+        }
+        const s = mouse(e);
+        const p = toWorld(view, s);
+        e.currentTarget.setPointerCapture(e.pointerId);
+        if (e.pointerType === 'touch') {
+            // the first finger of a new touch: nothing of an earlier one is left
+            if (e.isPrimary) {
+                fingers.current.clear();
+                pinching.current = false;
+            }
+            fingers.current.set(e.pointerId, s);
+            if (fingers.current.size > 1) {
+                pinching.current = true;
+                tap.current = false;
+                setHover(null);
+                cancelDrag();
+                return;
+            }
+        }
+        if (tool === 'zone' || tool === 'obstacle') {
+            setDrag({ kind: 'draw', what: tool, from: p, to: p });
+            return;
+        }
+        if (plan && tool === 'wall') {
+            const from = snap(plan, p, reach);
+            setDrag({ kind: 'wall', from, to: from });
+            return;
+        }
+        if (drawing) {
+            if (e.pointerType === 'touch') {
+                tap.current = true;
+            } else {
+                place(p);
             }
             return;
         }
@@ -350,6 +402,17 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
     const onPointerMove = (e: React.PointerEvent): void => {
         const s = mouse(e);
         const p = toWorld(view, s);
+        if (fingers.current.has(e.pointerId)) {
+            const before = [...fingers.current.values()];
+            fingers.current.set(e.pointerId, s);
+            if (pinching.current) {
+                const after = [...fingers.current.values()];
+                if (after.length === 2) {
+                    setView(v => pinchView(v, [before[0], before[1]], [after[0], after[1]]));
+                }
+                return;
+            }
+        }
         if (plan && tool === 'slab' && corners.length) {
             setHover(snap(plan, p, reach));
         }
@@ -402,7 +465,32 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
         }
     };
 
-    const onPointerUp = (): void => {
+    /** A finger is lifted or taken away by the browser; true when it belonged to a zoom with two fingers. */
+    const liftFinger = (e: React.PointerEvent): boolean => {
+        fingers.current.delete(e.pointerId);
+        const pinched = pinching.current;
+        if (!fingers.current.size) {
+            pinching.current = false;
+        }
+        return pinched;
+    };
+
+    const onPointerCancel = (e: React.PointerEvent): void => {
+        tap.current = false;
+        if (!liftFinger(e)) {
+            cancelDrag();
+        }
+    };
+
+    const onPointerUp = (e: React.PointerEvent): void => {
+        if (liftFinger(e)) {
+            return;
+        }
+        if (tap.current) {
+            tap.current = false;
+            place(toWorld(view, mouse(e)));
+            return;
+        }
         if (!drag) {
             return;
         }
@@ -513,7 +601,7 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
                 onPointerDown={onPointerDown}
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerUp}
-                onPointerCancel={onPointerUp}
+                onPointerCancel={onPointerCancel}
                 onDoubleClick={() => corners.length >= 3 && closeSlab(corners)}
             >
                 {outdoor.map((p, i) => (

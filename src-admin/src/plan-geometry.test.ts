@@ -15,6 +15,7 @@ import {
     hitHandle,
     moveBox,
     panBy,
+    pinchView,
     pointInBox,
     resizeBox,
     toLocal,
@@ -49,6 +50,29 @@ void describe('view of the plan', () => {
     void it('panning moves the plan with the mouse', () => {
         const view = panBy({ x: 0, z: 0, scale: 50 }, 100, -50);
         near(toScreen(view, [0, 0]), [100, -50]);
+    });
+    void it('two fingers zoom and move the plan, what is under them stays there', () => {
+        const view = { x: -2, z: 3, scale: 50 };
+        const from: [Point, Point] = [
+            [100, 100],
+            [200, 100],
+        ];
+        const to: [Point, Point] = [
+            [80, 150],
+            [280, 150],
+        ];
+        const pinched = pinchView(view, from, to);
+        assert.equal(pinched.scale, 100);
+        near(toWorld(pinched, to[0]), toWorld(view, from[0]));
+        near(toWorld(pinched, to[1]), toWorld(view, from[1]));
+    });
+    void it('two fingers on the same spot do not break the view', () => {
+        const spot: [Point, Point] = [
+            [100, 100],
+            [100, 100],
+        ];
+        const view = { x: 0, z: 0, scale: 50 };
+        assert.deepEqual(pinchView(view, spot, spot), view);
     });
     void it('an area is fitted into the middle', () => {
         const view = fitView([0, 0, 10, 5], 500, 500, 0);

@@ -62,7 +62,7 @@
     "planFit": "Afficher tout l’étage",
     "planHelp_mirror": "Cliquez dans le plan pour y placer un miroir. Il peut ensuite être déplacé et tourné avec la poignée ronde.",
     "planHelp_obstacle": "Tracez un rectangle dans le plan : il deviendra un nouvel obstacle qui ne laisse passer aucun soleil.",
-    "planHelp_select": "Cliquez pour sélectionner, glissez pour déplacer ; les poignées changent la taille, les extrémités ou la rotation. La molette zoome, glisser sur une surface libre déplace le plan.",
+    "planHelp_select": "Cliquez pour sélectionner, glissez pour déplacer ; les poignées changent la taille, les extrémités ou la rotation. La molette ou deux doigts zooment, glisser sur une surface libre déplace le plan.",
     "planHelp_slab": "Cliquez les coins de la dalle l’un après l’autre ; un clic sur le premier coin ou un double-clic la ferme, Échap annule. Les dalles sont un plafond, un auvent, un balcon ou la maison voisine.",
     "planHelp_wall": "Glissez d’un point à l’autre pour dessiner un mur. La souris s’aligne sur 10 cm et sur les extrémités des murs.",
     "planHelp_window": "Cliquez sur un mur pour y placer une fenêtre. Elle peut ensuite être glissée le long du mur.",

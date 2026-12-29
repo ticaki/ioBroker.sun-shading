@@ -62,7 +62,7 @@
     "planFit": "Mostrar o piso inteiro",
     "planHelp_mirror": "Clique na planta para colocar aí um espelho. Depois pode ser movido e rodado com a pega redonda.",
     "planHelp_obstacle": "Arraste um retângulo na planta: será um novo obstáculo que não deixa passar o sol.",
-    "planHelp_select": "Clique para selecionar, arraste para mover; as pegas alteram tamanho, extremidades ou rotação. A roda do rato faz zoom, arrastar numa área livre move a planta.",
+    "planHelp_select": "Clique para selecionar, arraste para mover; as pegas alteram tamanho, extremidades ou rotação. A roda do rato ou dois dedos fazem zoom, arrastar numa área livre move a planta.",
     "planHelp_slab": "Clique nos cantos da laje um após o outro; um clique no primeiro canto ou um duplo clique fecha-a, Esc cancela. As lajes são um teto, uma pala, uma varanda ou a casa vizinha.",
     "planHelp_wall": "Arraste de ponto a ponto para desenhar uma parede. O rato ajusta-se a 10 cm e às extremidades das paredes.",
     "planHelp_window": "Clique numa parede para colocar aí uma janela. Depois pode ser deslizada ao longo da parede.",

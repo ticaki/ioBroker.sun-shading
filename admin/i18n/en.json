@@ -62,7 +62,7 @@
     "planFit": "Show the whole floor",
     "planHelp_mirror": "Click into the floor plan to put a mirror there. Afterwards it can be moved and turned with the round handle.",
     "planHelp_obstacle": "Drag a rectangle in the floor plan: it becomes a new obstacle that lets no sun through.",
-    "planHelp_select": "Click to select, drag to move; handles change size, ends or rotation. The mouse wheel zooms, dragging on free space moves the plan.",
+    "planHelp_select": "Click to select, drag to move; handles change size, ends or rotation. The mouse wheel or two fingers zoom, dragging on free space moves the plan.",
     "planHelp_slab": "Click the corners of the slab one after the other; a click on the first corner or a double click closes it, Esc cancels. Slabs are a ceiling, a canopy, a balcony or the house next door.",
     "planHelp_wall": "Drag from point to point to draw a wall. The mouse snaps to 10 cm and to the ends of walls.",
     "planHelp_window": "Click on a wall to put a window there. Afterwards it can be slid along the wall.",

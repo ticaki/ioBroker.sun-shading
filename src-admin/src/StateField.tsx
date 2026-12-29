@@ -7,12 +7,14 @@ export default function StateField(props: {
     value: string;
     placeholder?: string;
     testId: string;
+    /** the least width in pixels */
+    minWidth?: number;
     onChange: (value: string) => void;
     onPick: () => void;
 }): React.JSX.Element {
     const [draft, setDraft] = React.useState<string | null>(null);
     return (
-        <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 260 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', minWidth: props.minWidth ?? 260 }}>
             <TextField
                 variant="standard"
                 size="small"

@@ -14,9 +14,11 @@ import {
 } from '@mui/material';
 import { DialogSelectID } from '@iobroker/gui-components';
 import { readCovers } from '../../src/lib/plan-read';
+import type { Scene } from '../../src/lib/scene';
 import { safeId, type WindowSetting } from '../../src/lib/settings';
 import NumberInput from './NumberInput';
 import StateField from './StateField';
+import WindowCard, { ByWidth } from './WindowCard';
 import PlanComponent, { type PlanState } from './PlanComponent';
 import {
     changeWindow,
@@ -39,6 +41,11 @@ interface WindowTableState extends PlanState {
 /** The windows of the plan and the blind of each: which state moves it and how far it goes down */
 export default class WindowTable extends PlanComponent {
     declare state: WindowTableState;
+
+    /** where the adapter writes its own states of the windows */
+    private get statePrefix(): string {
+        return `${this.props.oContext.adapterName}.${this.props.oContext.instance}.windows.`;
+    }
 
     private change(key: string, patch: Partial<WindowSetting>): void {
         void this.onChange('windows', changeWindow(this.settings.windows, key, patch));
@@ -74,12 +81,177 @@ export default class WindowTable extends PlanComponent {
         );
     }
 
+    /** What is shown and set for a window, the same in the table and on the cards. */
+    private partsOf(
+        w: Scene['windows'][number],
+        scene: Scene,
+        fieldWidth: number,
+        actualSame: (setId: string) => string,
+    ): {
+        s: WindowSetting;
+        title: string;
+        path: string;
+        where: string;
+        kind: string;
+        setId: React.JSX.Element;
+        actualId: React.JSX.Element;
+        shade: React.JSX.Element;
+        enabled: React.JSX.Element;
+    } {
+        const t = this.tr;
+        const { windows, shadePosition } = this.settings;
+        const s = settingOf(windows, w.key);
+        const title = windowTitle(w, t('windowRoof'));
+        const floor = scene.floors.find(f => f.id === w.floor)?.name;
+        const pick = (field: 'setId' | 'actualId'): void =>
+            this.setState({ picking: { key: w.key, field } } as Partial<WindowTableState> as WindowTableState);
+        return {
+            s,
+            title,
+            path: `${this.statePrefix}${safeId(w.key)}`,
+            where: [w.roof ? t('windowRoof') : floor, w.roomName].filter(Boolean).join(' · ') || '–',
+            kind: t(w.roof ? 'winRoof' : w.exterior ? 'winExterior' : 'winInterior'),
+            setId: (
+                <StateField
+                    value={s.setId}
+                    placeholder={t('winNoBlind')}
+                    testId={`window-set-${w.key}`}
+                    minWidth={fieldWidth}
+                    onChange={setId => this.change(w.key, { setId })}
+                    onPick={() => pick('setId')}
+                />
+            ),
+            actualId: (
+                <StateField
+                    value={s.actualId}
+                    placeholder={s.setId ? actualSame(s.setId) : undefined}
+                    testId={`window-actual-${w.key}`}
+                    minWidth={fieldWidth}
+                    onChange={actualId => this.change(w.key, { actualId })}
+                    onPick={() => pick('actualId')}
+                />
+            ),
+            shade: (
+                <NumberInput
+                    value={s.shade}
+                    empty
+                    placeholder={String(shadePosition)}
+                    width={72}
+                    lang={this.language}
+                    testId={`window-shade-${w.key}`}
+                    onCommit={shade => this.change(w.key, { shade })}
+                />
+            ),
+            enabled: (
+                <Switch
+                    size="small"
+                    checked={s.enabled}
+                    onChange={e => this.change(w.key, { enabled: e.target.checked })}
+                    slotProps={{
+                        input: {
+                            'aria-label': `${title}: ${t('winEnabled')}`,
+                            title: t('winEnabled'),
+                        },
+                    }}
+                />
+            ),
+        };
+    }
+
+    private renderCards(scene: Scene): React.JSX.Element {
+        const t = this.tr;
+        return (
+            <Box
+                sx={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 380px), 1fr))',
+                    gap: 1,
+                    alignItems: 'start',
+                }}
+                data-testid="window-cards"
+            >
+                {scene.windows.map(w => {
+                    // there is no "left" on a card: the field shows the state that is read instead
+                    const p = this.partsOf(w, scene, 0, setId => setId);
+                    return (
+                        <WindowCard
+                            key={w.key}
+                            id={w.key}
+                            title={p.title}
+                            place={`${p.where} · ${p.kind}`}
+                            blind={p.s.setId || t('winNoBlind')}
+                            path={p.path}
+                            enabled={p.s.enabled}
+                            toggle={p.enabled}
+                            fields={[
+                                { label: t('winSetId'), field: p.setId },
+                                { label: t('winActualId'), field: p.actualId },
+                                { label: t('winShade'), field: p.shade },
+                            ]}
+                        />
+                    );
+                })}
+            </Box>
+        );
+    }
+
+    private renderTable(scene: Scene): React.JSX.Element {
+        const t = this.tr;
+        return (
+            <Box sx={{ overflowX: 'auto' }}>
+                <Table size="small">
+                    <TableHead>
+                        <TableRow>
+                            <TableCell>{t('winName')}</TableCell>
+                            <TableCell>{t('winWhere')}</TableCell>
+                            <TableCell>{t('winKind')}</TableCell>
+                            <TableCell>{t('winSetId')}</TableCell>
+                            <TableCell>{t('winActualId')}</TableCell>
+                            <TableCell>{t('winShade')}</TableCell>
+                            <TableCell>{t('winEnabled')}</TableCell>
+                        </TableRow>
+                    </TableHead>
+                    <TableBody>
+                        {scene.windows.map(w => {
+                            const p = this.partsOf(w, scene, 210, () => t('winActualSame'));
+                            return (
+                                <TableRow
+                                    key={w.key}
+                                    data-testid={`window-row-${w.key}`}
+                                    sx={{ opacity: p.s.enabled ? 1 : 0.6 }}
+                                >
+                                    <TableCell>
+                                        {p.title}
+                                        <Typography
+                                            variant="caption"
+                                            color="text.secondary"
+                                            sx={{ display: 'block', fontFamily: 'monospace' }}
+                                            data-testid={`window-states-${w.key}`}
+                                        >
+                                            {p.path}
+                                        </Typography>
+                                    </TableCell>
+                                    <TableCell>{p.where}</TableCell>
+                                    <TableCell>{p.kind}</TableCell>
+                                    <TableCell>{p.setId}</TableCell>
+                                    <TableCell>{p.actualId}</TableCell>
+                                    <TableCell>{p.shade}</TableCell>
+                                    <TableCell>{p.enabled}</TableCell>
+                                </TableRow>
+                            );
+                        })}
+                    </TableBody>
+                </Table>
+            </Box>
+        );
+    }
+
     renderItem(): React.JSX.Element {
         const t = this.tr;
         const { scene } = this.house;
-        const { windows, shadePosition } = this.settings;
+        const { windows } = this.settings;
         const problem = this.problem;
-        const prefix = `${this.props.oContext.adapterName}.${this.props.oContext.instance}.windows.`;
+        const prefix = this.statePrefix;
         if (!scene) {
             return this.state.loading && !this.own ? (
                 <CircularProgress size={22} />
@@ -163,91 +335,11 @@ export default class WindowTable extends PlanComponent {
                 {!scene.windows.length ? (
                     <Alert severity="info">{t('winNone')}</Alert>
                 ) : (
-                    <Box sx={{ overflowX: 'auto' }}>
-                        <Table size="small">
-                            <TableHead>
-                                <TableRow>
-                                    <TableCell>{t('winName')}</TableCell>
-                                    <TableCell>{t('winWhere')}</TableCell>
-                                    <TableCell>{t('winKind')}</TableCell>
-                                    <TableCell>{t('winSetId')}</TableCell>
-                                    <TableCell>{t('winActualId')}</TableCell>
-                                    <TableCell>{t('winShade')}</TableCell>
-                                    <TableCell>{t('winEnabled')}</TableCell>
-                                </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {scene.windows.map(w => {
-                                    const s = settingOf(windows, w.key);
-                                    const floor = scene.floors.find(f => f.id === w.floor)?.name;
-                                    return (
-                                        <TableRow
-                                            key={w.key}
-                                            data-testid={`window-row-${w.key}`}
-                                            sx={{ opacity: s.enabled ? 1 : 0.6 }}
-                                        >
-                                            <TableCell>
-                                                {windowTitle(w, t('windowRoof'))}
-                                                <Typography
-                                                    variant="caption"
-                                                    color="text.secondary"
-                                                    sx={{ display: 'block', fontFamily: 'monospace' }}
-                                                    data-testid={`window-states-${w.key}`}
-                                                >
-                                                    {prefix}
-                                                    {safeId(w.key)}
-                                                </Typography>
-                                            </TableCell>
-                                            <TableCell>
-                                                {[w.roof ? t('windowRoof') : floor, w.roomName]
-                                                    .filter(Boolean)
-                                                    .join(' · ') || '–'}
-                                            </TableCell>
-                                            <TableCell>
-                                                {t(w.roof ? 'winRoof' : w.exterior ? 'winExterior' : 'winInterior')}
-                                            </TableCell>
-                                            <TableCell>
-                                                <StateField
-                                                    value={s.setId}
-                                                    placeholder={t('winNoBlind')}
-                                                    testId={`window-set-${w.key}`}
-                                                    onChange={setId => this.change(w.key, { setId })}
-                                                    onPick={() => set({ picking: { key: w.key, field: 'setId' } })}
-                                                />
-                                            </TableCell>
-                                            <TableCell>
-                                                <StateField
-                                                    value={s.actualId}
-                                                    placeholder={s.setId ? t('winActualSame') : undefined}
-                                                    testId={`window-actual-${w.key}`}
-                                                    onChange={actualId => this.change(w.key, { actualId })}
-                                                    onPick={() => set({ picking: { key: w.key, field: 'actualId' } })}
-                                                />
-                                            </TableCell>
-                                            <TableCell>
-                                                <NumberInput
-                                                    value={s.shade}
-                                                    empty
-                                                    placeholder={String(shadePosition)}
-                                                    width={72}
-                                                    lang={this.language}
-                                                    testId={`window-shade-${w.key}`}
-                                                    onCommit={shade => this.change(w.key, { shade })}
-                                                />
-                                            </TableCell>
-                                            <TableCell>
-                                                <Switch
-                                                    size="small"
-                                                    checked={s.enabled}
-                                                    onChange={e => this.change(w.key, { enabled: e.target.checked })}
-                                                />
-                                            </TableCell>
-                                        </TableRow>
-                                    );
-                                })}
-                            </TableBody>
-                        </Table>
-                    </Box>
+                    <ByWidth
+                        query={this.props.oContext.theme.breakpoints.down('xl')}
+                        narrow={() => this.renderCards(scene)}
+                        wide={() => this.renderTable(scene)}
+                    />
                 )}
                 {stray.length > 0 && (
                     <Alert

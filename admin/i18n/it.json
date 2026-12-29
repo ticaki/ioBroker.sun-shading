@@ -62,7 +62,7 @@
     "planFit": "Mostra tutto il piano",
     "planHelp_mirror": "Fai clic nella pianta per inserirvi uno specchio. Poi si può spostare e ruotare con la maniglia rotonda.",
     "planHelp_obstacle": "Trascina un rettangolo nella pianta: diventerà un nuovo ostacolo che non lascia passare il sole.",
-    "planHelp_select": "Fai clic per selezionare, trascina per spostare; le maniglie cambiano dimensione, estremità o rotazione. La rotellina esegue lo zoom, trascinare su un’area libera sposta la pianta.",
+    "planHelp_select": "Fai clic per selezionare, trascina per spostare; le maniglie cambiano dimensione, estremità o rotazione. La rotellina o due dita eseguono lo zoom, trascinare su un’area libera sposta la pianta.",
     "planHelp_slab": "Fai clic sugli angoli della soletta uno dopo l’altro; un clic sul primo angolo o un doppio clic la chiude, Esc annulla. Le solette sono un soffitto, una pensilina, un balcone o la casa accanto.",
     "planHelp_wall": "Trascina da punto a punto per disegnare una parete. Il mouse si aggancia a 10 cm e alle estremità delle pareti.",
     "planHelp_window": "Fai clic su una parete per inserirvi una finestra. Poi si può far scorrere lungo la parete.",
