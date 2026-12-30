@@ -226,27 +226,16 @@ Mastershort, Denis Haev, psychoschurik), so that the house is the one home3d dra
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
-- (ticaki) "Highlight the light" above the plan and the 3D view: the house is drawn dim and grey, so that it is easy to see where the sun falls; in 3D the light behind walls shimmers through
-- (ticaki) A minimum height of the sun of 0 now means as long as the sun can be seen: the adapter goes down to −0.6°, as the air bends the light of the sun. Every other value counts as it stands there
-- (ticaki) Day and time of the sun can always be typed in above the plan, not only after "Choose time"
-- (ticaki) The 3D view shows the day and time the sun is drawn for, with "Live" while it is the current time
-- (ticaki) Sensors have a kind: for a light sensor outdoors the low evening sun and the shade of the house are allowed for, by its place in the plan; a light sensor indoors only triggers, as the shutter in front of it may be closed. Ordinary sensors work as before
-- (ticaki) Day and time in the settings are those of the ioBroker server; before, a browser that hides its time zone (LibreWolf, for example) showed the sun of another hour
-- (ticaki) The browser remembers what is shown: roof, ceilings, furniture, rays, sunlight and "Highlight the light"
-- (ticaki) Doors with glass: a glass door or a sliding door in an outer wall counts as a window, a front door with glass or sidelights lets the sun in through its glass. These doors have the states of a window and can have a shutter. A glass door between two rooms lets the sun through when doors count as closed, too
-- (ticaki) A door in an outer wall always counts as shut; before, the sun shone through a closed front door if doors counted as open
-- (ticaki) The sun that comes in through a passage in an outer wall is shown in the plan and in 3D; shut doors are drawn
-- (ticaki) The interval in the settings only says how often the sun is followed; sensors and waiting times are checked every 60 seconds at the latest, also with a longer interval. The settings show both times
-- (ticaki) The plan in the settings can be zoomed and moved with two fingers on a phone or tablet
-- (ticaki) The windows with their blinds are shown as cards that open on screens the table does not fit on
-- (ticaki) The bar with the tabs of the settings leaves room for the buttons of the admin on small screens
 - (ticaki) admin 8 is required
-- (ticaki) Of the states of other adapters only confirmed values count (`ack`), so a shutter that did not move is noticed; states in `0_userdata.0` always count
-- (ticaki) States of removed zones and switched off windows are kept if they have custom settings such as history
-- (ticaki) New zones have the ids `zone_1`, `zone_2` … in every language; ids that differ only in capital letters are avoided. Existing ids stay
-- (ticaki) A copy of a zone never takes over the id of another zone
-- (ticaki) Development: the release script runs the unit tests and those of the admin page first and stops if one fails
-- (ticaki) The state `position` of a window has the unit %, errors while the plan is read again are caught
+- (ticaki) Doors with glass in an outer wall count as windows and can have a shutter; a door in an outer wall always counts as shut
+- (ticaki) Light sensors: one outdoors has a place in the plan, so that the low evening sun and the shade of the house are allowed for; one indoors, behind a shutter, only triggers
+- (ticaki) Of the states of other adapters only confirmed values (`ack`) count; states in `0_userdata.0` always count
+- (ticaki) Minimum height of the sun: 0 means until the sun has set (−0.6°), every other value counts as it stands there
+- (ticaki) Sensors and waiting times are checked every 60 seconds at the latest, also with a longer interval
+- (ticaki) The settings use the time zone of the ioBroker server; the 3D view shows day and time, and the browser remembers what is shown
+- (ticaki) "Highlight the light" dims the house to show where the sun falls; shut doors and the sun through passages are drawn
+- (ticaki) Small screens: the plan is zoomed with two fingers, the shutters are shown as cards
+- (ticaki) States with custom settings such as history are kept when their zone or window is gone; new zones have the ids `zone_1`, `zone_2` …
 
 ### 0.2.1 (2026-12-28)
 - (ticaki) The state `position` of a window has the role `value.blind`: it is read-only, `level.blind` is for states that can be written
