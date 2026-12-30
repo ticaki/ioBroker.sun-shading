@@ -225,7 +225,7 @@ Mastershort, Denis Haev, psychoschurik), so that the house is the one home3d dra
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.3.0 (2026-12-30)
 - (ticaki) admin 8 is required
 - (ticaki) Doors with glass in an outer wall count as windows and can have a shutter; a door in an outer wall always counts as shut
 - (ticaki) Light sensors: one outdoors has a place in the plan, so that the low evening sun and the shade of the house are allowed for; one indoors, behind a shutter, only triggers

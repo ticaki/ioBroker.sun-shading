@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "sun-shading",
-    "version": "0.2.1",
+    "version": "0.3.0",
     "news": {
       "0.3.0": {
         "en": "admin 8 is required\nDoors with glass in an outer wall count as windows and can have a shutter; a door in an outer wall always counts as shut\nLight sensors: outdoors with a place in the plan, so that the low evening sun and the shade of the house are allowed for; indoors, behind a shutter, they only trigger\nOf the states of other adapters only confirmed values count; states in 0_userdata.0 always count\nMinimum height of the sun: 0 means until the sun has set (−0.6°), every other value counts as it stands there\nSensors and waiting times are checked every 60 seconds at the latest\nThe settings use the time zone of the ioBroker server; the 3D view shows day and time, and the browser remembers what is shown\n\"Highlight the light\" shows where the sun falls; shut doors and the sun through passages are drawn\nSmall screens: the plan is zoomed with two fingers, the shutters are shown as cards\nStates with custom settings such as history are kept when their zone or window is gone",
