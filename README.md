@@ -71,7 +71,14 @@ orange ones mark the windows that ask for sun protection.*
   is a command nobody has carried out yet. States in `0_userdata.0` always count, so scripts need not confirm there.
 - **How often.** The sun is followed every 60 seconds; the settings can change that. Sensors and waiting times are
   checked at the same pace, but every 60 seconds at the latest. It is counted from the start of the adapter.
-- **Height of the sun.** Below a minimum nothing is shaded.
+- **Height of the sun.** Below a minimum height nothing is shaded, in the morning as in the evening. The height is the one
+  in the state `sun.elevation`.
+  - *0* means: as long as the sun can be seen at all, with a free view to a level horizon. The adapter then goes down to
+    −0.6°, as the air bends the light of the sun and it is still seen when it is already below the horizon by
+    calculation.
+  - *Any other value* counts exactly as it stands there: with 3, shading ends when the sun is lower than 3°. Choose it
+    if hills, trees or houses hide the low sun: look at `sun.elevation` when the sun disappears at your place, and enter
+    that value.
 - **Waiting times.** The sun must lie on a zone for some minutes before the shutter moves, and be gone for some
   minutes before it moves back, so a passing cloud does not move it twice.
 - **You.** A shutter that is already further down is left alone. If somebody moves a shutter while it shades, the
@@ -220,6 +227,7 @@ Mastershort, Denis Haev, psychoschurik), so that the house is the one home3d dra
 -->
 ### **WORK IN PROGRESS**
 - (ticaki) "Highlight the light" above the plan and the 3D view: the house is drawn dim and grey, so that it is easy to see where the sun falls; in 3D the light behind walls shimmers through
+- (ticaki) A minimum height of the sun of 0 now means as long as the sun can be seen: the adapter goes down to −0.6°, as the air bends the light of the sun. Every other value counts as it stands there
 - (ticaki) Day and time of the sun can always be typed in above the plan, not only after "Choose time"
 - (ticaki) The 3D view shows the day and time the sun is drawn for, with "Live" while it is the current time
 - (ticaki) Sensors have a kind: for a light sensor outdoors the low evening sun and the shade of the house are allowed for, by its place in the plan; a light sensor indoors only triggers, as the shutter in front of it may be closed. Ordinary sensors work as before

@@ -31,7 +31,7 @@
     "legendShaded": "朝向太阳但在阴影中",
     "legendWindow": "此窗户触发遮阳",
     "minElevation": "太阳最小高度角",
-    "minElevationHelp": "低于此值不遮阳",
+    "minElevationHelp": "低于此值不遮阳；0 = 直到太阳落山（−0.6°）",
     "mirrorFormHelp": "下沿：相对于该楼层地面的高度。顺时针旋转——0° 时镜子在平面图中朝下。倾斜：向后倾斜的度数（90° = 平放、朝上）。",
     "mirrorNew": "镜子",
     "mirrorSize": "尺寸",

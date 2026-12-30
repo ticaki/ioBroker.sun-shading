@@ -31,7 +31,7 @@
     "legendShaded": "hacia el sol pero a la sombra",
     "legendWindow": "esta ventana activa la protección solar",
     "minElevation": "Altura mínima del sol",
-    "minElevationHelp": "por debajo no se da sombra",
+    "minElevationHelp": "por debajo no se da sombra; 0 = hasta que el sol se ha puesto (−0,6°)",
     "mirrorFormHelp": "Borde inferior: altura sobre el suelo de la planta. Giro en sentido horario: a 0° el espejo mira hacia abajo en el plano. Inclinación: grados que está inclinado hacia atrás (90° = tumbado, mirando hacia arriba).",
     "mirrorNew": "Espejo",
     "mirrorSize": "Tamaño",

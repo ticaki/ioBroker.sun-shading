@@ -31,7 +31,7 @@
     "legendShaded": "naar de zon gekeerd maar in de schaduw",
     "legendWindow": "dit raam activeert de zonwering",
     "minElevation": "Minimale hoogte van de zon",
-    "minElevationHelp": "daaronder wordt niet beschaduwd",
+    "minElevationHelp": "daaronder wordt niet beschaduwd; 0 = tot de zon onder is (−0,6°)",
     "mirrorFormHelp": "Onderkant: hoogte boven de vloer van de verdieping. Draaiing met de klok mee – bij 0° kijkt de spiegel in de plattegrond naar beneden. Helling: zoveel graden leunt hij achterover (90° = liggend, kijkt omhoog).",
     "mirrorNew": "Spiegel",
     "mirrorSize": "Grootte",

@@ -31,7 +31,7 @@
     "legendShaded": "facing the sun but in the shade",
     "legendWindow": "this window triggers sun protection",
     "minElevation": "Minimum elevation of the sun",
-    "minElevationHelp": "below it nothing is shaded",
+    "minElevationHelp": "below it nothing is shaded; 0 = until the sun has set (−0.6°)",
     "mirrorFormHelp": "Bottom: height above the floor of the storey. Rotation clockwise – at 0° the mirror looks downwards in the plan. Tilt: that many degrees it leans back (90° = lying, looking up).",
     "mirrorNew": "Mirror",
     "mirrorSize": "Size",

@@ -31,7 +31,7 @@
     "legendShaded": "rivolto al sole ma in ombra",
     "legendWindow": "questa finestra attiva la protezione solare",
     "minElevation": "Altezza minima del sole",
-    "minElevationHelp": "al di sotto non si ombreggia",
+    "minElevationHelp": "al di sotto non si ombreggia; 0 = finché il sole non è tramontato (−0,6°)",
     "mirrorFormHelp": "Bordo inferiore: altezza sopra il pavimento del piano. Rotazione in senso orario: a 0° lo specchio guarda verso il basso nella pianta. Inclinazione: di quanti gradi è inclinato all’indietro (90° = sdraiato, rivolto verso l’alto).",
     "mirrorNew": "Specchio",
     "mirrorSize": "Dimensioni",

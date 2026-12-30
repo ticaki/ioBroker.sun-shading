@@ -31,7 +31,7 @@
     "legendShaded": "tourné vers le soleil mais à l’ombre",
     "legendWindow": "cette fenêtre déclenche la protection solaire",
     "minElevation": "Hauteur minimale du soleil",
-    "minElevationHelp": "en dessous, pas d’ombrage",
+    "minElevationHelp": "en dessous, pas d’ombrage ; 0 = jusqu’au coucher du soleil (−0,6°)",
     "mirrorFormHelp": "Bord inférieur : hauteur au-dessus du sol de l’étage. Rotation horaire – à 0° le miroir regarde vers le bas du plan. Inclinaison : nombre de degrés dont il penche en arrière (90° = couché, regard vers le haut).",
     "mirrorNew": "Miroir",
     "mirrorSize": "Taille",

@@ -31,7 +31,7 @@
     "legendShaded": "virado para o sol mas à sombra",
     "legendWindow": "esta janela aciona a proteção solar",
     "minElevation": "Altura mínima do sol",
-    "minElevationHelp": "abaixo disso não há sombreamento",
+    "minElevationHelp": "abaixo disso não há sombreamento; 0 = até o sol se pôr (−0,6°)",
     "mirrorFormHelp": "Base: altura acima do chão do piso. Rotação no sentido horário – a 0° o espelho olha para baixo na planta. Inclinação: quantos graus está inclinado para trás (90° = deitado, virado para cima).",
     "mirrorNew": "Espelho",
     "mirrorSize": "Tamanho",

@@ -14,7 +14,7 @@ import { withObstacles } from './lib/obstacles';
 import { buildScene, type Scene, type SceneMirror } from './lib/scene';
 import { sensorSays, sensorSun, sunShines, type SensorWord } from './lib/sensor-light';
 import { readSettings, rhythm, safeId, type SensorRule, type Settings } from './lib/settings';
-import { sunPosition, sunVector } from './lib/sun';
+import { lightVector, sunIsHighEnough, sunIsUp, sunPosition } from './lib/sun';
 import { stateUsages, windowNames, type UsagesRequest } from './lib/usages';
 import { zoneLight, zonePoints, zoneWindows, type ZonePoint } from './lib/zones';
 
@@ -493,7 +493,7 @@ class SunShading extends utils.Adapter {
      */
     private askLightSensors(scene: Scene, place: { latitude: number; longitude: number }): void {
         const now = Date.now();
-        if (sunPosition(now, place.latitude, place.longitude).elevation <= 0) {
+        if (!sunIsUp(sunPosition(now, place.latitude, place.longitude))) {
             this.words.clear();
             return;
         }
@@ -554,8 +554,8 @@ class SunShading extends utils.Adapter {
     private async followSun(scene: Scene, place: { latitude: number; longitude: number }): Promise<SunLook> {
         const settings = this.settings;
         const sun = sunPosition(Date.now(), place.latitude, place.longitude);
-        const toSun = sunVector(sun, scene.north);
-        const up = sun.elevation >= settings.minElevation;
+        const toSun = lightVector(sun, scene.north);
+        const up = sunIsHighEnough(sun, settings.minElevation);
         const found: SunLook = { up, needed: new Set(), shares: new Map() };
         // before anything is waited for: a plan that is read meanwhile takes it back
         this.sunLook = found;

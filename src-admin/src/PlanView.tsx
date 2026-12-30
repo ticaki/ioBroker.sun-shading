@@ -5,7 +5,7 @@ import type { OwnPlan } from '../../src/lib/own-plan';
 import type { Scene } from '../../src/lib/scene';
 import type { SensorPlace } from '../../src/lib/sensor-light';
 import type { MirrorSetting } from '../../src/lib/settings';
-import type { SunPosition } from '../../src/lib/sun';
+import { sunIsUp, type SunPosition } from '../../src/lib/sun';
 import { zoneCorners, type Zone } from '../../src/lib/zones';
 import { COLORS, type Selection, type Tool, type Translate } from './look';
 import {
@@ -561,7 +561,7 @@ export default function PlanView(props: PlanViewProps): React.JSX.Element {
     const wallFill = spotlight ? (dark ? '#5f676d' : '#b4bbc1') : dark ? COLORS.wallDark : '#555';
     const north = (scene.north * Math.PI) / 180;
     const compass = { x: width - 44, y: 44, r: 26 };
-    const sunAngle = props.sun && props.sun.elevation > 0 ? ((scene.north + props.sun.azimuth) * Math.PI) / 180 : null;
+    const sunAngle = props.sun && sunIsUp(props.sun) ? ((scene.north + props.sun.azimuth) * Math.PI) / 180 : null;
     const drawn = drag?.kind === 'draw' ? boxFromDrag(drag.from, drag.to, 0) : null;
     const chosenEnds = plan && chosenWindow ? windowEnds(plan, chosenWindow) : null;
     const line = (a: Point, b: Point): { x1: number; y1: number; x2: number; y2: number } => {

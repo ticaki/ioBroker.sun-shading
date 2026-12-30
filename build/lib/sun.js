@@ -18,6 +18,10 @@ var __copyProps = (to, from, except, desc) => {
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 var sun_exports = {};
 __export(sun_exports, {
+  HORIZON: () => HORIZON,
+  lightVector: () => lightVector,
+  sunIsHighEnough: () => sunIsHighEnough,
+  sunIsUp: () => sunIsUp,
   sunPosition: () => sunPosition,
   sunVector: () => sunVector
 });
@@ -50,8 +54,23 @@ function sunVector(sun, north) {
   const c = Math.cos(sun.elevation * RAD);
   return [Math.sin(a) * c, Math.sin(sun.elevation * RAD), -Math.cos(a) * c];
 }
+const HORIZON = -0.6;
+const LEVEL = 0.01;
+function sunIsUp(sun) {
+  return sun.elevation > HORIZON;
+}
+function sunIsHighEnough(sun, minElevation) {
+  return minElevation === 0 ? sunIsUp(sun) : sun.elevation >= minElevation;
+}
+function lightVector(sun, north) {
+  return sunVector(sunIsUp(sun) ? { ...sun, elevation: Math.max(sun.elevation, LEVEL) } : sun, north);
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
+  HORIZON,
+  lightVector,
+  sunIsHighEnough,
+  sunIsUp,
   sunPosition,
   sunVector
 });

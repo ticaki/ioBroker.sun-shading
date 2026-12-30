@@ -67,3 +67,41 @@ export function sunVector(sun: SunPosition, north: number): V3 {
     const c = Math.cos(sun.elevation * RAD);
     return [Math.sin(a) * c, Math.sin(sun.elevation * RAD), -Math.cos(a) * c];
 }
+
+/**
+ * The sun is seen down to this elevation (degrees): the air bends its light by about 0.6° at the horizon, so its middle
+ * is still seen there when it is that far below by calculation.
+ */
+export const HORIZON = -0.6;
+
+/** The light of a sun that is only seen because the air bends it comes in level: a hair above the horizon (degrees). */
+const LEVEL = 0.01;
+
+/**
+ * Whether the sun can be seen from a place without hills, trees or houses around it.
+ *
+ * @param sun position of the sun
+ */
+export function sunIsUp(sun: SunPosition): boolean {
+    return sun.elevation > HORIZON;
+}
+
+/**
+ * Whether the sun is high enough to shade.
+ *
+ * @param sun position of the sun
+ * @param minElevation the limit of the user in degrees, taken as it is; only 0 means as long as the sun is seen
+ */
+export function sunIsHighEnough(sun: SunPosition, minElevation: number): boolean {
+    return minElevation === 0 ? sunIsUp(sun) : sun.elevation >= minElevation;
+}
+
+/**
+ * Unit vector from the house towards where the light of the sun comes from, see `sunVector()`.
+ *
+ * @param sun position of the sun
+ * @param north direction of north in the plan
+ */
+export function lightVector(sun: SunPosition, north: number): V3 {
+    return sunVector(sunIsUp(sun) ? { ...sun, elevation: Math.max(sun.elevation, LEVEL) } : sun, north);
+}

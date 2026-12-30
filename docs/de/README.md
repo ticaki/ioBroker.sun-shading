@@ -68,7 +68,14 @@ einfällt; orange markiert die Fenster, die Sonnenschutz verlangen.*
 - **Takt.** Alle 60 Sekunden wird neu verfolgt, wohin die Sonne fällt; das lässt sich in den Einstellungen ändern.
   Sensoren und Wartezeiten werden im selben Takt geprüft, spätestens aber alle 60 Sekunden. Gezählt wird ab dem Start
   des Adapters.
-- **Sonnenhöhe.** Unter einer Mindesthöhe wird nicht beschattet.
+- **Sonnenhöhe.** Unter einer Mindesthöhe wird nicht beschattet, morgens wie abends. Gemeint ist die Höhe, die im State
+  `sun.elevation` steht.
+  - *0* heißt: solange die Sonne überhaupt zu sehen ist, bei freiem Blick auf einen ebenen Horizont. Der Adapter geht dann
+    bis −0,6°, denn die Luft biegt das Licht der Sonne, und man sieht sie noch, wenn sie rechnerisch schon unter dem
+    Horizont steht.
+  - *Jeder andere Wert* gilt genau so, wie er dasteht: Bei 3 endet das Beschatten, wenn die Sonne tiefer als 3° steht.
+    Das ist sinnvoll, wenn Hügel, Bäume oder Häuser die tiefe Sonne verdecken: Schau auf `sun.elevation`, wenn die Sonne
+    bei dir verschwindet, und trage diesen Wert ein.
 - **Wartezeiten.** Die Sonne muss einige Minuten auf einer Zone liegen, bevor der Rollladen fährt, und einige Minuten
   weg sein, bevor er zurückfährt. So bewegt eine vorbeiziehende Wolke ihn nicht zweimal.
 - **Du.** Ein Rollladen, der schon weiter unten steht, wird in Ruhe gelassen. Fährt jemand einen Rollladen von Hand,

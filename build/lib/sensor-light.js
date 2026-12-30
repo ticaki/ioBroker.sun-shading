@@ -38,7 +38,7 @@ function sensorSun(scene, place, t, where, options) {
   if (!point) {
     return void 0;
   }
-  const sunAt = (time) => (0, import_sun.sunVector)((0, import_sun.sunPosition)(time, where.latitude, where.longitude), scene.north);
+  const sunAt = (time) => (0, import_sun.lightVector)((0, import_sun.sunPosition)(time, where.latitude, where.longitude), scene.north);
   const toSun = sunAt(t);
   if (toSun[1] <= 0) {
     return { sees: "night" };

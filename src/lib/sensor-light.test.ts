@@ -36,6 +36,17 @@ describe('a light sensor outdoors', () => {
         expect(at({ ...south, tilt: 90, direction: 0 }, '2026-06-21T11:20:00Z')?.sees).to.equal('grazing');
         expect(at(south, '2026-06-21T23:00:00Z')?.sees).to.equal('night');
     });
+    it('it is night only when the sun is no longer seen, a little below the horizon', () => {
+        const night = (elevation: number): boolean => {
+            let time = Date.parse('2026-06-21T12:00:00Z');
+            while (sunPosition(time, where.latitude, where.longitude).elevation > elevation) {
+                time += 10_000;
+            }
+            return at(south, new Date(time).toISOString())?.sees === 'night';
+        };
+        expect(night(-0.5)).to.equal(false);
+        expect(night(-0.65)).to.equal(true);
+    });
     it('bright always counts, dark only while it would see the sun', () => {
         const limits = { on: 50000, off: 30000 };
         for (const sees of ['sun', 'shade', 'grazing'] as const) {

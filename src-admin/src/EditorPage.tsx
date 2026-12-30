@@ -38,7 +38,7 @@ import {
     type PlanSource,
     type Settings,
 } from '../../src/lib/settings';
-import { sunPosition, sunVector } from '../../src/lib/sun';
+import { lightVector, sunIsHighEnough, sunIsUp, sunPosition } from '../../src/lib/sun';
 import type { Zone } from '../../src/lib/zones';
 import { MirrorForm, ObstacleForm, OwnWindowForm, SlabForm, WallForm } from './ItemForms';
 import { computeLight, computePatches, type Patches, type ZoneResult } from './light';
@@ -264,7 +264,7 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
         () => props.position && sunPosition(time, props.position.latitude, props.position.longitude),
         [time, props.position],
     );
-    const up = !!sun && sun.elevation > 0;
+    const up = !!sun && sunIsUp(sun);
     const planSensors = props.lightSensors.map(s => {
         const place = draggedSensor?.index === s.index ? draggedSensor.place : s.place;
         const { position } = props;
@@ -273,11 +273,11 @@ export default function EditorPage(props: EditorPageProps): React.JSX.Element {
     });
     const north = scene?.north;
     const toSun = React.useMemo(
-        () => (north !== undefined && sun && up ? sunVector(sun, north) : undefined),
+        () => (north !== undefined && sun && up ? lightVector(sun, north) : undefined),
         [north, sun, up],
     );
     /** high enough for the adapter to shade at all */
-    const counts = !!sun && sun.elevation >= settings.minElevation && up;
+    const counts = !!sun && sunIsHighEnough(sun, settings.minElevation);
     const homeMirrors = settings.mirrors;
     const tracked = React.useMemo(
         () => (scene ? trackedMirrors(scene, { mirrors: homeMirrors, ownMirrors }) : []),

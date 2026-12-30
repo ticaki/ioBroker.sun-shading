@@ -5,7 +5,7 @@
  */
 
 import type { Scene } from './scene';
-import { sunPosition, sunVector, type V3 } from './sun';
+import { lightVector, sunPosition, sunVector, type V3 } from './sun';
 import { trace, type TraceOptions } from './trace';
 
 /** Where a light sensor is and how it is turned. */
@@ -70,7 +70,7 @@ export function sensorSun(
     if (!point) {
         return undefined;
     }
-    const sunAt = (time: number): V3 => sunVector(sunPosition(time, where.latitude, where.longitude), scene.north);
+    const sunAt = (time: number): V3 => lightVector(sunPosition(time, where.latitude, where.longitude), scene.north);
     const toSun = sunAt(t);
     if (toSun[1] <= 0) {
         return { sees: 'night' };

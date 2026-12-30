@@ -31,7 +31,7 @@
     "legendShaded": "zwrócone do słońca, ale w cieniu",
     "legendWindow": "to okno uruchamia ochronę przed słońcem",
     "minElevation": "Minimalna wysokość słońca",
-    "minElevationHelp": "poniżej nie ma zacieniania",
+    "minElevationHelp": "poniżej nie ma zacieniania; 0 = do zachodu słońca (−0,6°)",
     "mirrorFormHelp": "Dolna krawędź: wysokość nad podłogą piętra. Obrót zgodnie z ruchem wskazówek zegara – przy 0° lustro patrzy na planie w dół. Pochylenie: o tyle stopni jest odchylone do tyłu (90° = leży, patrzy w górę).",
     "mirrorNew": "Lustro",
     "mirrorSize": "Rozmiar",

@@ -434,7 +434,7 @@ class SunShading extends utils.Adapter {
    */
   askLightSensors(scene, place) {
     const now = Date.now();
-    if ((0, import_sun.sunPosition)(now, place.latitude, place.longitude).elevation <= 0) {
+    if (!(0, import_sun.sunIsUp)((0, import_sun.sunPosition)(now, place.latitude, place.longitude))) {
       this.words.clear();
       return;
     }
@@ -486,8 +486,8 @@ class SunShading extends utils.Adapter {
   async followSun(scene, place) {
     const settings = this.settings;
     const sun = (0, import_sun.sunPosition)(Date.now(), place.latitude, place.longitude);
-    const toSun = (0, import_sun.sunVector)(sun, scene.north);
-    const up = sun.elevation >= settings.minElevation;
+    const toSun = (0, import_sun.lightVector)(sun, scene.north);
+    const up = (0, import_sun.sunIsHighEnough)(sun, settings.minElevation);
     const found = { up, needed: /* @__PURE__ */ new Set(), shares: /* @__PURE__ */ new Map() };
     this.sunLook = found;
     await this.setStateChangedAsync("sun.azimuth", Math.round(sun.azimuth * 10) / 10, true);

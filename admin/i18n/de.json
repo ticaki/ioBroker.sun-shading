@@ -31,7 +31,7 @@
     "legendShaded": "zur Sonne gewandt, aber im Schatten",
     "legendWindow": "dieses Fenster löst Sonnenschutz aus",
     "minElevation": "Mindesthöhe der Sonne",
-    "minElevationHelp": "darunter wird nicht beschattet",
+    "minElevationHelp": "darunter wird nicht beschattet; 0 = bis die Sonne untergegangen ist (−0,6°)",
     "mirrorFormHelp": "Unterkante: Höhe über dem Boden der Etage. Drehung im Uhrzeigersinn – bei 0° blickt der Spiegel im Plan nach unten. Neigung: so viel Grad ist er nach hinten gekippt (90° = liegend, Blick nach oben).",
     "mirrorNew": "Spiegel",
     "mirrorSize": "Größe",
